@@ -36,10 +36,12 @@ included: `install.sh` and `Install.ps1`.
 - **Classic drill.** Six modes: Number to Picture, Picture to Number,
   Letter to Picture, Number to Action, typed recall, and study cards.
   Mastery is 3 correct in a row; weak items get extra focus.
-- **Peg Board.** Place pegs on a grid in number order, left to right,
-  then top to bottom. Squares are labeled with 0-based coordinates
-  (A0, B0, ...) to match the peg numbers. Two modes: Place (pictures
-  shown) and Hide (squares show "?" until matched).
+- **Peg Board.** Place pegs 1 to 25 on a grid in number order, left to
+  right, then top to bottom. Peg 0 is never placed: the board trains
+  counting real objects, starting at 1. Squares are labeled with
+  1-based columns (A1, B1, ...) so the first square holds the first
+  object. Two modes: Place (pictures shown) and Hide (squares show "?"
+  until matched).
 - **Memory Cards.** Concentration. Each pair is two different attributes
   of the same peg, for example an Umbrella picture matching 20, or King
   matching Kicking.

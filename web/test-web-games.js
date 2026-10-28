@@ -61,13 +61,13 @@ function eq(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
 
   // Pure helpers
   check("rect 5x4 = 20 cells", M.boardCells("rectangle", 5, 4).length === 20);
-  check("rect labels A0..D4 (0-based, matching peg numbers)",
-    M.boardCells("rectangle", 5, 4)[0].label === "A0" &&
-    M.boardCells("rectangle", 5, 4)[5].label === "B0" &&
-    M.boardCells("rectangle", 5, 4)[19].label === "D4");
+  check("rect labels A1..D5 (1-based columns)",
+    M.boardCells("rectangle", 5, 4)[0].label === "A1" &&
+    M.boardCells("rectangle", 5, 4)[5].label === "B1" &&
+    M.boardCells("rectangle", 5, 4)[19].label === "D5");
   check("triangle 4 rows = 10 cells", M.boardCells("triangle", 5, 4).length === 10);
   check("circle 5x5 = 21 cells", M.boardCells("circle", 5, 5).length === 21);
-  check("cells cap at 26", M.boardCells("rectangle", 8, 8).length === 26);
+  check("cells cap at 25 (peg 0 never placed)", M.boardCells("rectangle", 8, 8).length === 25);
   check("genNumber keeps separators", M.genNumber("###-###-####", () => 0.5) === "555-555-5555");
   check("genNumber all zeros", M.genNumber("#####", () => 0) === "00000");
   check("digitsOf strips separators", eq(M.digitsOf("555-1234"), ["5", "5", "5", "1", "2", "3", "4"]));
@@ -83,11 +83,13 @@ function eq(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   getEl("board-prompt").value = "number";
   M.startBoard();
   check("board starts with 20 pegs", M.B.cells.length === 20 && M.B.pegs.length === 20);
-  check("board pegs in number order",
-    M.B.pegs.every((p, i) => p[0] === i));
-  check("fox (5) is the 6th square of a 5-wide board", M.B.pegs[5][2] === "Fox");
-  check("fox (5) square is labeled B0",
-    M.B.cells[5].label === "B0");
+  check("board starts at peg 1 (Bear), never peg 0",
+    M.B.pegs[0][0] === 1 && M.B.pegs[0][2] === "Bear");
+  check("board pegs in number order from 1",
+    M.B.pegs.every((p, i) => p[0] === i + 1));
+  check("fox (5) is the 5th square of a 5-wide board", M.B.pegs[4][2] === "Fox");
+  check("fox (5) square is labeled A5",
+    M.B.cells[4].label === "A5");
   const firstLayout = M.B.pegs.map((p) => p[0]).join(",");
   M.startBoard();
   check("same board settings give the same layout",
@@ -96,7 +98,7 @@ function eq(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   M.S.pack.pegs.reverse();
   M.startBoard();
   check("board stays in number order even from a shuffled pack",
-    M.B.pegs.every((p, i) => p[0] === i));
+    M.B.pegs.every((p, i) => p[0] === i + 1));
   M.S.pack.pegs = savedOrder;
   M.startBoard();
   check("board prompt is a board peg",
@@ -112,8 +114,8 @@ function eq(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   getEl("board-w").value = "8";
   getEl("board-h").value = "8";
   M.startBoard();
-  check("8x8 board trims to at most 26 pegs",
-    M.B.cells.length <= 26 && M.B.w * M.B.h <= 26);
+  check("8x8 board trims to at most 25 pegs",
+    M.B.cells.length <= 25 && M.B.w * M.B.h <= 25);
   getEl("board-w").value = "";
   getEl("board-h").value = "";
 

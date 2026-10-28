@@ -260,7 +260,7 @@
   <div id="view-board" hidden>
     <div class="card">
       <h2 style="margin-top:0">Peg Board</h2>
-      <p class="menu-desc">Each peg lives in one square, always in number order, left to right, top to bottom. Fox (5) always lands in the same square on the same board, so you memorize places, not just pegs. Squares are labeled with 0-based coordinates (A0, B0, …) to match the peg numbers.</p>
+      <p class="menu-desc">Each peg lives in one square, always in number order, left to right, top to bottom, starting at peg 1. Fox (5) always lands in the same square on the same board, so you memorize places, not just pegs. Squares are labeled with 1-based columns (A1, B1, …) so the first square holds the first object.</p>
       <div class="small-row">
         <label>Shape
           <select id="board-shape">
@@ -775,10 +775,10 @@ function boardCells(shape, w, h) {
         var dy = (r - (h - 1) / 2) / (h / 2);
         ok = (dx * dx + dy * dy <= 1.0001);
       }
-      if (ok) cells.push({ r: r, c: c, label: String.fromCharCode(65 + r) + c });
+      if (ok) cells.push({ r: r, c: c, label: String.fromCharCode(65 + r) + (c + 1) });
     }
   }
-  return cells.slice(0, 26);
+  return cells.slice(0, 25);
 }
 function genNumber(fmt, rnd) {
   rnd = rnd || Math.random;
@@ -820,10 +820,12 @@ function startBoard() {
   B.shape = el("board-shape").value;
   B.w = Math.max(1, Math.min(8, parseInt(el("board-w").value, 10) || 5));
   B.h = Math.max(1, Math.min(8, parseInt(el("board-h").value, 10) || 4));
-  // A board holds at most 26 pegs; trim the height (then width) so no
-  // square is left blank, and show the trimmed size in the inputs.
+  // A board holds at most 25 pegs (peg 0 is never placed: counting
+  // trains actual objects, starting at 1); trim the height (then
+  // width) so no square is left blank, and show the trimmed size in
+  // the inputs.
   var trimmed = false;
-  while (B.w * B.h > 26) {
+  while (B.w * B.h > 25) {
     if (B.h > 1) B.h--;
     else B.w--;
     trimmed = true;
@@ -833,16 +835,19 @@ function startBoard() {
   B.mode = el("board-mode").value;
   B.promptType = el("board-prompt").value;
   B.cells = boardCells(B.shape, B.w, B.h);
-  // Fixed placement, never shuffled: pegs sit in number order,
+  // Fixed placement, never shuffled: pegs 1 to 25 sit in number order,
   // left to right, top to bottom, so a peg always lands in the same
-  // square on the same board. Fox (5) is always the 6th square of a
-  // 5-wide rectangle board, wherever that board is opened.
+  // square on the same board. Bear (1) is always the first square and
+  // Fox (5) is always the 5th square of a 5-wide rectangle board,
+  // wherever that board is opened. Peg 0 is excluded on purpose:
+  // the board trains counting real objects, starting at 1.
   B.pegs = pegs().slice().sort(function (a, b) { return a[0] - b[0]; })
+    .filter(function (p) { return p[0] > 0; })
     .slice(0, B.cells.length);
   B.remaining = B.pegs.slice();
   B.score = 0; B.placed = 0; B.armed = false; B.peekUntil = 0;
   el("board-note").textContent = trimmed
-    ? "Board trimmed to fit 26 pegs."
+    ? "Board trimmed to fit 25 pegs."
     : ((B.cells.length < B.w * B.h)
       ? "This shape holds " + B.cells.length + " pegs." : "");
   el("board-feedback").innerHTML = "";
