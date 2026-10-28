@@ -1,0 +1,126 @@
+# Mnemonic Drill
+
+A drill game for a 0-25 mnemonic peg system, built on the Method of Loci
+(Magnetic Memory Method). Each number maps to a letter, a picture noun,
+and an action. Drill the pegs until recall is reflexive, then use them to
+encode anything: verses, schedules, names, lists.
+
+The game is one self-contained HTML file. No server, no network, no
+account. Once downloaded, it works offline. Progress is saved in the
+browser on the device that opens it (localStorage per pack; imported
+packs live in IndexedDB).
+
+This repo holds the web version only. The earlier desktop (Qt) version
+was dropped.
+
+## Play
+
+Open `web/mnemonic-drill.html` in any modern browser.
+
+- Desktop: open the file directly, or download it from the repo and open it.
+- Android: download the file, then open it in Chrome or Brave.
+  - Chrome does not offer "Add to Home screen" for local files. Bookmark
+    the file (menu, then the star) or reopen it from Downloads.
+  - If buttons do not respond at all, check the downloaded file size
+    first: a truncated download is the usual cause. The current file is
+    about 1.45 MB.
+
+## Games
+
+- **Classic drill.** Six modes: Number to Picture, Picture to Number,
+  Letter to Picture, Number to Action, typed recall, and study cards.
+  Mastery is 3 correct in a row; weak items get extra focus.
+- **Peg Board.** Place pegs on a grid in number order, left to right,
+  then top to bottom. Squares are labeled with 0-based coordinates
+  (A0, B0, ...) to match the peg numbers. Two modes: Place (pictures
+  shown) and Hide (squares show "?" until matched).
+- **Memory Cards.** Concentration. Each pair is two different attributes
+  of the same peg, for example an Umbrella picture matching 20, or King
+  matching Kicking.
+- **Number Memorizer.** Enter a number format (for example
+  `###-###-####`), study it with a peg picture above each digit, then
+  type it back from memory with a peg picture under each digit you type.
+
+A sound toggle and a peg-pack picker sit in the header on every screen.
+
+## The 0-25 pegs
+
+| # | Letter | Picture | Action |
+|---|--------|---------|--------|
+| 0 | A | Apple | Asking |
+| 1 | B | Bear | Biting |
+| 2 | C | Cat | Climbing |
+| 3 | D | Dragon | Diving |
+| 4 | E | Elephant | Examining |
+| 5 | F | Fox | Flying |
+| 6 | G | Gorilla | Grabbing |
+| 7 | H | Hammer | Hitting |
+| 8 | I | Igloo | Igniting |
+| 9 | J | Jester | Juggling |
+| 10 | K | King | Kicking |
+| 11 | L | Lion | Leaping |
+| 12 | M | Monkey | Marching |
+| 13 | N | Ninja | Nailing |
+| 14 | O | Owl | Observing |
+| 15 | P | Pirate | Pushing |
+| 16 | Q | Queen | Questioning |
+| 17 | R | Robot | Running |
+| 18 | S | Sword | Slicing |
+| 19 | T | Tiger | Throwing |
+| 20 | U | Umbrella | Unfolding |
+| 21 | V | Viking | Vaulting |
+| 22 | W | Wizard | Weaving |
+| 23 | X | Xylophone | eXploding |
+| 24 | Y | Yak | Yelling |
+| 25 | Z | Zebra | Zooming |
+
+This is a personal peg list, not Anthony Metivier's published list. The
+pictures in the built-in pack show each peg's action.
+
+## Peg packs
+
+The built-in pack is the Refined set (mature illustrations, WebP
+pictures, MP3 sounds). The `packs/` folder holds importable packs:
+
+- `refined-pack.json`: the Refined set, as a pack file.
+- `cartoon-pack.json`: the earlier cartoon set.
+
+Import a pack in the app with the pack picker (Import Pack). A pack is
+one JSON file: an id, a name, 26 pegs (number, letter, noun, action),
+and pictures and sounds as data URIs. Packs are sorted by peg number on
+import, so board layouts stay consistent.
+
+## Rebuild the HTML file
+
+The playable file is generated from the web assets:
+
+```sh
+python3 web/build_web.py
+```
+
+This embeds `assets/images-web/` (WebP) and `assets/sounds-web/` (MP3)
+into `web/mnemonic-drill.html`. If the web asset folders are absent, the
+builder falls back to `assets/images/` (PNG) and `assets/sounds/` (WAV),
+which are not shipped in this repo.
+
+To regenerate the web assets from source art (PNG pictures, WAV sounds):
+
+```sh
+python3 tools/make_web_assets.py [source-images-dir] [output-dir]
+```
+
+See the script header for details. The shipped WebP/MP3 files are the
+build inputs; the source art is not included.
+
+## Test
+
+```sh
+node web/test-web-games.js
+```
+
+A Node harness that stubs a minimal DOM, loads the built file's script,
+and checks the board, cards, and number games plus the shared helpers.
+
+## License
+
+MIT. See `LICENSE`.

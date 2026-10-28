@@ -1,0 +1,1475 @@
+#!/usr/bin/env python3
+"""Build the single-file web version of Mnemonic Drill.
+
+Reads the verified desktop assets (26 pictures, 28 sounds) and embeds
+them as data URIs into one self-contained HTML file that runs on a
+phone browser with no server and no network. Progress is saved in the
+browser's localStorage on the device that opens it.
+
+When tools/make_web_assets.py has been run, the smaller web-optimized
+copies in assets/images-web (WebP) and assets/sounds-web (MP3s) are
+embedded instead, so the download stays small enough to reliably
+finish on a phone. The desktop originals are untouched.
+"""
+import base64
+import json
+import os
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+
+
+def _pick(*names):
+    for name in names:
+        path = os.path.join(ROOT, "assets", name)
+        if os.path.isdir(path):
+            return path
+    return os.path.join(ROOT, "assets", names[-1])
+
+
+IMG_DIR = _pick("images-web", "images")
+SND_DIR = _pick("sounds-web", "sounds")
+SND_EXT, SND_MIME = (("mp3", "audio/mpeg") if SND_DIR.endswith("sounds-web")
+                      else ("wav", "audio/wav"))
+OUT = os.path.join(HERE, "mnemonic-drill.html")
+
+# (number, letter, noun, action) - David's corrected 0-25 foundation.
+# 10 K is King, confirmed by David on 2026-10-27.
+PEGS = [
+    (0, "A", "Apple", "Asking"),
+    (1, "B", "Bear", "Biting"),
+    (2, "C", "Cat", "Climbing"),
+    (3, "D", "Dragon", "Diving"),
+    (4, "E", "Elephant", "Examining"),
+    (5, "F", "Fox", "Flying"),
+    (6, "G", "Gorilla", "Grabbing"),
+    (7, "H", "Hammer", "Hitting"),
+    (8, "I", "Igloo", "Igniting"),
+    (9, "J", "Jester", "Juggling"),
+    (10, "K", "King", "Kicking"),
+    (11, "L", "Lion", "Leaping"),
+    (12, "M", "Monkey", "Marching"),
+    (13, "N", "Ninja", "Nailing"),
+    (14, "O", "Owl", "Observing"),
+    (15, "P", "Pirate", "Pushing"),
+    (16, "Q", "Queen", "Questioning"),
+    (17, "R", "Robot", "Running"),
+    (18, "S", "Sword", "Slicing"),
+    (19, "T", "Tiger", "Throwing"),
+    (20, "U", "Umbrella", "Unfolding"),
+    (21, "V", "Viking", "Vaulting"),
+    (22, "W", "Wizard", "Weaving"),
+    (23, "X", "Xylophone", "eXploding"),
+    (24, "Y", "Yak", "Yelling"),
+    (25, "Z", "Zebra", "Zooming"),
+]
+
+
+def data_uri(path, mime):
+    with open(path, "rb") as fh:
+        return "data:%s;base64,%s" % (mime, base64.b64encode(fh.read()).decode())
+
+
+def main():
+    images = {}
+    for num, _letter, noun, _action in PEGS:
+        matches = [f for f in os.listdir(IMG_DIR)
+                   if f.startswith("%02d_" % num)
+                   and (f.endswith(".png") or f.endswith(".webp"))]
+        assert len(matches) == 1, (num, matches)
+        mime = "image/webp" if matches[0].endswith(".webp") else "image/png"
+        images[str(num)] = data_uri(os.path.join(IMG_DIR, matches[0]), mime)
+    sounds = {}
+    for num in range(26):
+        path = os.path.join(SND_DIR, "%02d.%s" % (num, SND_EXT))
+        assert os.path.exists(path), path
+        sounds[str(num)] = data_uri(path, SND_MIME)
+    for name in ("correct", "wrong"):
+        path = os.path.join(SND_DIR, "%s.%s" % (name, SND_EXT))
+        assert os.path.exists(path), path
+        sounds[name] = data_uri(path, SND_MIME)
+
+    html = TEMPLATE.replace("__PEGS_JSON__", json.dumps(PEGS))
+    html = html.replace("__IMAGES_JSON__", json.dumps(images))
+    html = html.replace("__SOUNDS_JSON__", json.dumps(sounds))
+    with open(OUT, "w") as fh:
+        fh.write(html)
+    print("wrote %s (%d bytes, %d images, %d sounds)"
+          % (OUT, len(html), len(images), len(sounds)))
+
+
+TEMPLATE = r"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#312e81">
+<title>Mnemonic Drill</title>
+<style>
+  :root {
+    --bg: #f4f4f8; --card: #ffffff; --text: #1f2937; --muted: #6b7280;
+    --accent: #4338ca; --accent-soft: #eef2ff; --good: #15803d;
+    --good-soft: #dcfce7; --bad: #b91c1c; --bad-soft: #fee2e2;
+    --border: #e5e7eb; --shadow: 0 2px 10px rgba(0,0,0,.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111827; --card: #1f2937; --text: #f3f4f6; --muted: #9ca3af;
+      --accent: #818cf8; --accent-soft: #312e81; --good: #4ade80;
+      --good-soft: #14532d; --bad: #f87171; --bad-soft: #7f1d1d;
+      --border: #374151; --shadow: 0 2px 10px rgba(0,0,0,.35);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text);
+    padding: max(12px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom));
+  }
+  main { max-width: 560px; margin: 0 auto; }
+  h1 { font-size: 1.5rem; margin: 4px 0 2px; }
+  .sub { color: var(--muted); margin: 0 0 12px; font-size: .95rem; }
+  .stats {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 12px;
+  }
+  .stat { background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 8px 4px; text-align: center; box-shadow: var(--shadow); }
+  .stat b { display: block; font-size: 1.15rem; }
+  .stat span { font-size: .7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .bar { height: 10px; background: var(--border); border-radius: 6px; overflow: hidden; margin-bottom: 12px; }
+  .bar i { display: block; height: 100%; background: var(--accent); width: 0%; transition: width .3s; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  select, button, input[type="text"] { font-size: 1rem; }
+  select {
+    flex: 1 1 220px; min-height: 48px; border-radius: 12px; border: 1px solid var(--border);
+    background: var(--card); color: var(--text); padding: 0 10px;
+  }
+  .toggle {
+    min-height: 48px; border-radius: 12px; border: 1px solid var(--border);
+    background: var(--card); color: var(--text); padding: 0 14px; cursor: pointer;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  .toggle[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); font-weight: 600; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    padding: 16px; box-shadow: var(--shadow); text-align: center; margin-bottom: 12px;
+  }
+  .prompt { font-size: 1.7rem; font-weight: 700; margin: 4px 0 12px; }
+  .prompt img { width: 280px; height: 280px; object-fit: contain; display: block; margin: 0 auto 8px; }
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .choice {
+    min-height: 108px; border-radius: 14px; border: 2px solid var(--border);
+    background: var(--card); color: var(--text); cursor: pointer; padding: 8px 6px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    font-size: 1.05rem; font-weight: 600;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  .choice img { width: 88px; height: 88px; object-fit: contain; }
+  .choice.correct { background: var(--good-soft); border-color: var(--good); color: var(--good); }
+  .choice.wrong { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); }
+  .choice:disabled { opacity: 1; }
+  .feedback { margin-top: 12px; font-size: 1.05rem; }
+  .feedback img { width: 180px; height: 180px; object-fit: contain; display: block; margin: 0 auto 6px; }
+  .feedback .ok { color: var(--good); font-weight: 700; }
+  .feedback .no { color: var(--bad); font-weight: 700; }
+  .bigbtn {
+    width: 100%; min-height: 56px; border-radius: 14px; border: none; cursor: pointer;
+    background: var(--accent); color: #fff; font-size: 1.1rem; font-weight: 700; margin-top: 12px;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  .bigbtn.secondary { background: var(--card); color: var(--text); border: 2px solid var(--border); }
+  .recall-row { display: flex; gap: 10px; }
+  .recall-row input {
+    flex: 1; min-height: 56px; min-width: 0; border-radius: 14px; border: 2px solid var(--border);
+    background: var(--card); color: var(--text); padding: 0 14px; font-size: 1.1rem;
+  }
+  .recall-row button {
+    min-height: 56px; min-width: 96px; border-radius: 14px; border: none; cursor: pointer;
+    background: var(--accent); color: #fff; font-size: 1.05rem; font-weight: 700;
+    touch-action: manipulation;
+  }
+  .study { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .study .num { font-size: 4rem; font-weight: 800; }
+  .study .letter { font-size: 2.6rem; font-weight: 700; color: var(--muted); }
+  .study img { width: 320px; height: 320px; object-fit: contain; display: block; margin: 0 auto 8px; }
+  .note { color: var(--muted); font-size: .9rem; text-align: center; margin: 4px 0 12px; }
+  .foot { color: var(--muted); font-size: .85rem; text-align: center; margin-top: 16px; line-height: 1.5; }
+  .foot button { background: none; border: none; color: var(--muted); text-decoration: underline; font-size: .85rem; padding: 0; cursor: pointer; }
+  .menu-desc { color: var(--muted); font-size: .95rem; margin: 2px 0 14px; }
+  .menu-btn { margin-top: 0; margin-bottom: 10px; }
+  .small-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .small-row label { font-size: .95rem; }
+  .small-row select, .small-row input[type="number"], .small-row input[type="text"] {
+    min-height: 48px; border-radius: 12px; border: 1px solid var(--border);
+    background: var(--card); color: var(--text); padding: 0 10px;
+  }
+  .small-row input[type="number"] { width: 76px; }
+  .small-row input[type="text"] { flex: 1 1 180px; }
+  .small-row input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent); }
+  /* Peg Board: battleship grid on dark water. */
+  .board-wrap { background: #0b2a5b; border-radius: 16px; padding: 12px; margin-bottom: 12px; }
+  .board-grid { display: grid; gap: 6px; }
+  .board-cell {
+    aspect-ratio: 1; border-radius: 8px; border: 2px solid #3b82f6;
+    background: #123a7a; color: #dbeafe; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-weight: 700; font-size: .95rem; padding: 2px;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  .board-cell img { width: 100%; height: 100%; object-fit: contain; }
+  .board-cell .coord { font-size: .8rem; color: #93c5fd; }
+  .board-cell.sea { background: transparent; border-color: transparent; cursor: default; }
+  .board-cell.armed { outline: 3px solid #facc15; }
+  .board-cell.flash-wrong { background: #7f1d1d; border-color: #f87171; }
+  .board-cell.done { background: #14532d; border-color: #4ade80; }
+  .prompt-chip {
+    display: inline-flex; flex-direction: column; align-items: center; gap: 4px;
+    background: var(--accent-soft); border: 3px solid var(--accent); border-radius: 16px;
+    padding: 12px 18px; font-size: 1.4rem; font-weight: 700; cursor: grab;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  .prompt-chip img { width: 160px; height: 160px; object-fit: contain; }
+  .prompt-chip.armed { outline: 4px solid #facc15; }
+  /* Memory cards. */
+  .cards-grid { display: grid; gap: 10px; margin-bottom: 12px; }
+  .mem-card {
+    aspect-ratio: 1; border-radius: 12px; border: 2px solid var(--border); cursor: pointer;
+    background: var(--card); display: flex; align-items: center; justify-content: center;
+    padding: 6px; overflow: hidden;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  .mem-card img { width: 100%; height: 100%; object-fit: contain; }
+  .mem-card.matched { border-color: var(--good); background: var(--good-soft); }
+  .mem-face-num { font-size: 2.4rem; font-weight: 800; }
+  .mem-face-text { font-size: 1.25rem; font-weight: 700; text-align: center; }
+  .num-list-scroll {
+    max-height: 180px; overflow-y: auto; border: 1px solid var(--border);
+    border-radius: 12px; padding: 8px 12px; margin-bottom: 12px; background: var(--card);
+  }
+  .num-list-scroll div { padding: 4px 0; font-size: 1.05rem; }
+  .card-back {
+    width: 100%; height: 100%; border-radius: 8px;
+    background: repeating-linear-gradient(45deg, #4338ca 0 12px, #312e81 12px 24px);
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 2rem; font-weight: 800;
+  }
+  .card-back img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
+  /* Number memorizer. */
+  .num-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: flex-end; margin-bottom: 10px; }
+  .num-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .num-cell img { width: 52px; height: 52px; object-fit: contain; }
+  .num-digit {
+    min-width: 44px; min-height: 56px; border-radius: 10px; border: 2px solid var(--border);
+    background: var(--card); display: flex; align-items: center; justify-content: center;
+    font-size: 1.5rem; font-weight: 700;
+  }
+  .num-digit.ok { border-color: var(--good); color: var(--good); background: var(--good-soft); }
+  .num-digit.bad { border-color: var(--bad); color: var(--bad); background: var(--bad-soft); }
+  .num-cell input {
+    width: 44px; height: 56px; border-radius: 10px; border: 2px solid var(--border);
+    background: var(--card); color: var(--text); text-align: center; font-size: 1.5rem; font-weight: 700; padding: 0;
+  }
+  .num-sep { font-size: 1.5rem; font-weight: 700; padding-bottom: 10px; }
+  .num-list { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 12px; }
+  .num-chip {
+    border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px;
+    font-size: .9rem; background: var(--card);
+  }
+  .num-chip.current { border-color: var(--accent); font-weight: 700; background: var(--accent-soft); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Mnemonic Drill</h1>
+  <p class="sub">Your 0&ndash;25 foundation. Pick a game, or study a card.</p>
+
+  <div class="controls">
+    <select id="pack" aria-label="Peg pack"><option value="builtin">Refined (0–25)</option></select>
+    <button class="toggle" id="pack-import-btn">Import pack</button>
+    <button class="toggle" id="pack-export-btn">Export pack</button>
+    <button class="toggle" id="pack-delete-btn">Delete pack</button>
+    <button class="toggle" id="sound-btn" aria-pressed="true">Sound: on</button>
+    <input type="file" id="pack-file" accept=".json,application/json" hidden>
+  </div>
+
+  <div id="view-menu">
+    <div class="card">
+      <h2 style="margin-top:0">Pick a game</h2>
+      <p class="menu-desc">All games use the active peg pack above.</p>
+      <button class="bigbtn menu-btn" data-game="drill">Peg Drill (classic)</button>
+      <p class="menu-desc">Number, picture, letter and action questions, plus study cards.</p>
+      <button class="bigbtn menu-btn secondary" data-game="board">Peg Board (spatial)</button>
+      <p class="menu-desc">Learn where each peg lives on a battleship-style board. Drag the prompt, or tap its spot.</p>
+      <button class="bigbtn menu-btn secondary" data-game="cards">Memory Cards</button>
+      <p class="menu-desc">Classic concentration: flip two cards. Two cards match when they show different attributes of the same peg.</p>
+      <button class="bigbtn menu-btn secondary" data-game="numbers">Number Memorizer</button>
+      <p class="menu-desc">Memorize phone-style numbers with peg pictures above and below each digit.</p>
+    </div>
+  </div>
+
+  <div id="view-drill" hidden>
+  <div class="stats">
+    <div class="stat"><b id="st-score">0</b><span>Score</span></div>
+    <div class="stat"><b id="st-streak">0</b><span>Streak</span></div>
+    <div class="stat"><b id="st-best">0</b><span>Best</span></div>
+    <div class="stat"><b id="st-acc">-</b><span>Accuracy</span></div>
+    <div class="stat"><b id="st-mastered">0/26</b><span>Mastered</span></div>
+  </div>
+  <div class="bar"><i id="master-bar"></i></div>
+
+  <div class="controls">
+    <select id="mode" aria-label="Drill mode">
+      <option value="num-pic">Number &rarr; Picture</option>
+      <option value="pic-num">Picture &rarr; Number</option>
+      <option value="letter-pic">Letter &rarr; Picture</option>
+      <option value="num-action">Number &rarr; Action</option>
+      <option value="recall">Type the picture</option>
+      <option value="study">Study cards</option>
+    </select>
+    <button class="toggle" id="weak-btn" aria-pressed="false">Weak only</button>
+  </div>
+  <p class="note" id="pool-note" hidden>All pegs mastered &mdash; showing everything.</p>
+
+  <div class="card" id="game-card">
+    <div class="prompt" id="prompt"></div>
+    <div class="choices" id="choices"></div>
+    <form class="recall-row" id="recall-form" hidden>
+      <input type="text" id="recall-input" autocomplete="off" autocapitalize="off"
+             placeholder="Type the picture's name" aria-label="Picture name">
+      <button type="submit">Check</button>
+    </form>
+    <div class="feedback" id="feedback" hidden></div>
+    <button class="bigbtn" id="next-btn" hidden>Next</button>
+  </div>
+
+  <div class="card study" id="study-card" hidden>
+    <div id="study-front">
+      <div class="num" id="study-num"></div>
+      <div class="letter" id="study-letter"></div>
+      <p class="note">Tap the card to flip it.</p>
+    </div>
+    <div id="study-back" hidden>
+      <img id="study-img" alt="">
+      <div class="prompt" id="study-summary"></div>
+      <p class="note">Tap the card to flip it back.</p>
+    </div>
+    <button class="bigbtn" id="study-next-btn">Next card</button>
+  </div>
+  </div><!-- /view-drill -->
+
+  <div id="view-board" hidden>
+    <div class="card">
+      <h2 style="margin-top:0">Peg Board</h2>
+      <p class="menu-desc">Each peg lives in one square, always in number order, left to right, top to bottom. Fox (5) always lands in the same square on the same board, so you memorize places, not just pegs. Squares are labeled with 0-based coordinates (A0, B0, …) to match the peg numbers.</p>
+      <div class="small-row">
+        <label>Shape
+          <select id="board-shape">
+            <option value="rectangle">Rectangle</option>
+            <option value="triangle">Triangle</option>
+            <option value="circle">Circle</option>
+          </select>
+        </label>
+        <label>Width <input type="number" id="board-w" value="5" min="1" max="8"></label>
+        <label>Height <input type="number" id="board-h" value="4" min="1" max="8"></label>
+      </div>
+      <div class="small-row">
+        <label>Play
+          <select id="board-mode">
+            <option value="place">Place it (drag or tap)</option>
+            <option value="hide">Hidden pegs</option>
+          </select>
+        </label>
+        <label>Prompt
+          <select id="board-prompt">
+            <option value="random">Random</option>
+            <option value="picture">Picture</option>
+            <option value="number">Number</option>
+            <option value="name">Name</option>
+            <option value="action">Action</option>
+          </select>
+        </label>
+      </div>
+      <div class="small-row">
+        <button class="toggle" id="board-new-btn">New board</button>
+        <button class="toggle" id="board-peek-btn">Peek layout (3s)</button>
+        <button class="toggle" id="board-menu-btn">Menu</button>
+        <span id="board-score" class="menu-desc" style="margin:0"></span>
+      </div>
+      <div id="board-prompt-wrap" style="margin:10px 0"></div>
+      <div class="board-wrap"><div class="board-grid" id="board-grid"></div></div>
+      <div class="feedback" id="board-feedback"></div>
+      <p class="note" id="board-note"></p>
+    </div>
+  </div>
+
+  <div id="view-cards" hidden>
+    <div class="card">
+      <h2 style="margin-top:0">Memory Cards</h2>
+      <p class="menu-desc">Flip two cards. They match when they show different attributes of the same peg: picture, number, letter, name, or action. Card backs come from the active peg pack when it has one.</p>
+      <div class="small-row">
+        <label>Rows <input type="number" id="cards-rows" value="4" min="1" max="6"></label>
+        <label>Columns <input type="number" id="cards-cols" value="4" min="2" max="6"></label>
+        <button class="toggle" id="cards-new-btn">New game</button>
+        <button class="toggle" id="cards-menu-btn">Menu</button>
+        <span id="cards-score" class="menu-desc" style="margin:0"></span>
+      </div>
+      <div class="cards-grid" id="cards-grid"></div>
+      <div class="feedback" id="cards-feedback"></div>
+      <p class="note" id="cards-note"></p>
+    </div>
+  </div>
+
+  <div id="view-numbers" hidden>
+    <div class="card">
+      <h2 style="margin-top:0">Number Memorizer</h2>
+      <p class="menu-desc">Study a number, then type it from memory. Peg pictures fade away as each digit gets solid.</p>
+      <div class="small-row">
+        <label>Format <input type="text" id="num-format" value="###-###-####" placeholder="###-###-####"></label>
+        <label>Max numbers <input type="number" id="num-max" value="5" min="1" max="20"></label>
+        <label>Wins to unlock <input type="number" id="num-need" value="3" min="1" max="10"></label>
+      </div>
+      <div class="small-row">
+        <label><input type="checkbox" id="num-above" checked> Peg pictures above</label>
+        <label><input type="checkbox" id="num-below" checked> Peg pictures below guesses</label>
+        <button class="toggle" id="num-new-btn">New set</button>
+        <button class="toggle" id="num-menu-btn">Menu</button>
+      </div>
+      <div class="num-list" id="num-list"></div>
+      <div class="small-row" style="justify-content:center">
+        <button class="toggle" id="num-show-btn" aria-pressed="false">Show numbers</button>
+      </div>
+      <div id="num-list-numbers" class="num-list-scroll" hidden></div>
+      <div id="num-stage"></div>
+      <div class="feedback" id="num-feedback"></div>
+      <p class="note" id="num-note"></p>
+    </div>
+  </div>
+
+  <p class="foot">
+    Pictures and sounds are built into this file, so it works offline once downloaded.<br>
+    Tip: in Chrome, tap the menu and choose <b>Add to Home screen</b> for an app icon.<br>
+    Progress is saved in this phone's browser, separately from the desktop game.<br>
+    <button id="reset-btn">Reset progress</button>
+  </p>
+</main>
+<script>
+"use strict";
+var PEGS = __PEGS_JSON__;
+var IMAGES = __IMAGES_JSON__;
+var SOUNDS = __SOUNDS_JSON__;
+var STORE_KEY = "mnemonic-drill-web-v1";
+var MASTERY = 3;
+var ADVANCE_MS = 1600;
+
+var BUILTIN_PACK = { id: "builtin", name: "Refined (0\u201325)",
+  pegs: PEGS, images: IMAGES, sounds: SOUNDS };
+var S = {
+  mode: "num-pic", weakOnly: false, soundOn: true,
+  score: 0, streak: 0, best: 0, correct: 0, answered: 0,
+  perPeg: {}, current: null, token: 0, studyPeg: null, studyFlipped: false,
+  pack: BUILTIN_PACK, packList: [BUILTIN_PACK]
+};
+function pegs() { return S.pack.pegs; }
+function resetPerPeg() {
+  S.perPeg = {};
+  pegs().forEach(function (p) { S.perPeg[p[0]] = { streak: 0, mastered: false }; });
+}
+
+function packKey() { return STORE_KEY + ":" + S.pack.id; }
+function save() {
+  try {
+    localStorage.setItem(packKey(), JSON.stringify({
+      mode: S.mode, weakOnly: S.weakOnly, soundOn: S.soundOn,
+      score: S.score, streak: S.streak, best: S.best,
+      correct: S.correct, answered: S.answered, perPeg: S.perPeg
+    }));
+    localStorage.setItem(STORE_KEY + ":active-pack", S.pack.id);
+  } catch (e) { /* storage unavailable: game still works this session */ }
+}
+function load() {
+  try {
+    var raw = localStorage.getItem(packKey());
+    if (!raw && S.pack.id === "builtin")
+      raw = localStorage.getItem(STORE_KEY); // pre-pack save migration
+    if (!raw) return;
+    var d = JSON.parse(raw);
+    ["mode", "weakOnly", "soundOn", "score", "streak", "best",
+     "correct", "answered"].forEach(function (k) {
+      if (d[k] !== undefined) S[k] = d[k];
+    });
+    if (d.perPeg) Object.keys(d.perPeg).forEach(function (k) {
+      if (S.perPeg[k]) S.perPeg[k] = d.perPeg[k];
+    });
+  } catch (e) { /* corrupted storage: start fresh */ }
+}
+function el(id) { return document.getElementById(id); }
+function shuffle(a) {
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+function sample(a, n, exclude) {
+  var pool = a.filter(function (x) { return x !== exclude; });
+  return shuffle(pool.slice()).slice(0, n);
+}
+function masteredCount() {
+  return pegs().filter(function (p) { return S.perPeg[p[0]].mastered; }).length;
+}
+function pool() {
+  if (!S.weakOnly) return pegs().slice();
+  var weak = pegs().filter(function (p) { return !S.perPeg[p[0]].mastered; });
+  return weak.length ? weak : pegs().slice();
+}
+function playSound(key) {
+  if (!S.soundOn) return;
+  try {
+    var a = new Audio(S.pack.sounds[key]);
+    a.play();
+  } catch (e) { /* audio unavailable: stay silent */ }
+}
+function updateStats() {
+  el("st-score").textContent = S.score;
+  el("st-streak").textContent = S.streak;
+  el("st-best").textContent = S.best;
+  el("st-acc").textContent = S.answered
+    ? Math.round(100 * S.correct / S.answered) + "%" : "-";
+  var m = masteredCount();
+  el("st-mastered").textContent = m + "/" + pegs().length;
+  el("master-bar").style.width = (100 * m / pegs().length) + "%";
+  el("pool-note").hidden = !(S.weakOnly && m === pegs().length);
+}
+function clear(el_) { el_.innerHTML = ""; }
+function choiceButton(html, value) {
+  var b = document.createElement("button");
+  b.type = "button";
+  b.className = "choice";
+  b.innerHTML = html;
+  b.addEventListener("click", function () { answer(value); });
+  return b;
+}
+function imgTag(num) {
+  return '<img src="' + S.pack.images[num] + '" alt="">';
+}
+function pegLabel(p) { return p[0] + " " + p[1]; }
+function pegSummary(p) { return p[0] + " " + p[1] + " " + p[2] + " " + p[3]; }
+
+function newQuestion() {
+  S.token++;
+  var p = pool()[Math.floor(Math.random() * pool().length)];
+  var mode = S.mode;
+  var choices = [], correct = null;
+  if (mode === "num-pic" || mode === "letter-pic") {
+    correct = p;
+    choices = shuffle([p].concat(sample(pegs(), 3, p)));
+  } else if (mode === "pic-num") {
+    correct = p[0];
+    choices = shuffle([p[0]].concat(sample(pegs().map(function (q) { return q[0]; }), 3, p[0])));
+  } else if (mode === "num-action") {
+    correct = p[3];
+    choices = shuffle([p[3]].concat(sample(pegs().map(function (q) { return q[3]; }), 3, p[3])));
+  }
+  S.current = { peg: p, choices: choices, correct: correct, answered: false };
+  renderQuestion();
+}
+function renderQuestion() {
+  var c = S.current, p = c.peg;
+  var prompt = el("prompt"), choices = el("choices");
+  clear(prompt); clear(choices);
+  el("feedback").hidden = true;
+  el("next-btn").hidden = true;
+  el("recall-form").hidden = true;
+  if (S.mode === "num-pic") {
+    prompt.textContent = "Which picture is " + pegLabel(p) + "?";
+    c.choices.forEach(function (q) {
+      choices.appendChild(choiceButton(imgTag(q[0]) + "<span>" + q[2] + "</span>", q));
+    });
+  } else if (S.mode === "letter-pic") {
+    prompt.textContent = "Which picture is " + p[1] + "?";
+    c.choices.forEach(function (q) {
+      choices.appendChild(choiceButton(imgTag(q[0]) + "<span>" + q[2] + "</span>", q));
+    });
+  } else if (S.mode === "pic-num") {
+    prompt.innerHTML = imgTag(p[0]) + "<div>" + p[2] + "</div>";
+    c.choices.forEach(function (n) {
+      choices.appendChild(choiceButton("<span>" + n + "</span>", n));
+    });
+  } else if (S.mode === "num-action") {
+    prompt.textContent = "What does " + pegLabel(p) + " do?";
+    c.choices.forEach(function (a) {
+      choices.appendChild(choiceButton("<span>" + a + "</span>", a));
+    });
+  } else if (S.mode === "recall") {
+    prompt.textContent = pegLabel(p) + " \u2014 type the picture's name.";
+    el("recall-form").hidden = false;
+    el("recall-input").value = "";
+    el("recall-input").focus();
+  }
+}
+function gradeAnswer(ok, peg) {
+  S.answered++;
+  var entry = S.perPeg[peg[0]];
+  if (ok) {
+    S.score++;
+    S.streak++;
+    if (S.streak > S.best) S.best = S.streak;
+    S.correct++;
+    entry.streak++;
+    if (!entry.mastered && entry.streak >= MASTERY) {
+      entry.mastered = true;
+      var tok = S.token;
+      setTimeout(function () {
+        if (tok === S.token) playSound("correct");
+      }, 900);
+    }
+    playSound(String(peg[0]));
+  } else {
+    S.streak = 0;
+    entry.streak = 0;
+    playSound("wrong");
+  }
+  save();
+  updateStats();
+}
+function showFeedback(ok, peg) {
+  var fb = el("feedback");
+  fb.hidden = false;
+  fb.innerHTML = imgTag(peg[0]) + "<div>" +
+    (ok ? '<span class="ok">Correct!</span> '
+        : '<span class="no">Not quite.</span> ') +
+    pegSummary(peg) + "</div>";
+  el("next-btn").hidden = false;
+  var tok = S.token;
+  setTimeout(function () {
+    if (tok === S.token && S.current && S.current.answered) nextQuestion();
+  }, ADVANCE_MS);
+}
+function markChoices(isCorrect) {
+  var btns = el("choices").querySelectorAll("button");
+  btns.forEach(function (b, i) {
+    b.disabled = true;
+    var v = S.current.choices[i];
+    if (v === undefined) return;
+    if (isCorrect(v)) b.classList.add("correct");
+    else if (v === S.current._picked) b.classList.add("wrong");
+  });
+}
+function answer(value) {
+  var c = S.current;
+  if (!c || c.answered) return;
+  c.answered = true;
+  c._picked = value;
+  var ok = (value === c.correct);
+  gradeAnswer(ok, c.peg);
+  if (S.mode === "num-pic" || S.mode === "letter-pic") {
+    markChoices(function (v) { return v[0] === c.correct[0]; });
+  } else {
+    markChoices(function (v) { return v === c.correct; });
+  }
+  showFeedback(ok, c.peg);
+}
+function gradeRecall() {
+  var c = S.current;
+  if (!c || c.answered) return;
+  c.answered = true;
+  var typed = el("recall-input").value.trim().toLowerCase();
+  var ok = typed === c.peg[2].toLowerCase();
+  gradeAnswer(ok, c.peg);
+  showFeedback(ok, c.peg);
+}
+function nextQuestion() {
+  if (S.mode === "study") { nextStudy(); return; }
+  newQuestion();
+}
+function showStudy() {
+  var p = S.studyPeg;
+  el("study-num").textContent = p[0];
+  el("study-letter").textContent = p[1];
+  el("study-img").src = S.pack.images[p[0]];
+  el("study-summary").textContent = pegSummary(p);
+  el("study-front").hidden = S.studyFlipped;
+  el("study-back").hidden = !S.studyFlipped;
+}
+function nextStudy() {
+  var next = pegs()[Math.floor(Math.random() * pegs().length)];
+  if (pegs().length > 1 && S.studyPeg && next[0] === S.studyPeg[0]) {
+    next = pegs()[(next[0] + 1) % pegs().length];
+  }
+  S.studyPeg = next;
+  S.studyFlipped = false;
+  showStudy();
+}
+function setMode(mode) {
+  S.mode = mode;
+  el("mode").value = mode;
+  var study = mode === "study";
+  el("game-card").hidden = study;
+  el("study-card").hidden = !study;
+  if (study) { if (!S.studyPeg) nextStudy(); else showStudy(); }
+  else newQuestion();
+  save();
+}
+// --- Peg packs: importable, swappable, deletable sets of pegs +
+// pictures + sounds. Same single-file JSON format as the desktop app:
+// {format: "mnemonic-drill-pack", version: 1, id, name,
+//  pegs: [{number, letter, noun, action} x 26],
+//  images: {"0": "data:image/png;base64,..."},
+//  sounds: {"0": "data:audio/wav;base64,...", correct, wrong}}.
+// Imported packs live in IndexedDB (localStorage is too small for pictures);
+// progress stays per pack in localStorage. The built-in pack can't be deleted.
+var packStore = {
+  mem: {}, useMem: false, db: null,
+  open: function () {
+    var self = this;
+    return new Promise(function (resolve) {
+      if (self.db || self.useMem) return resolve();
+      if (!window.indexedDB) { self.useMem = true; return resolve(); }
+      var req;
+      try { req = window.indexedDB.open("mnemonic-drill", 1); }
+      catch (e) { self.useMem = true; return resolve(); }
+      req.onupgradeneeded = function () {
+        if (!req.result.objectStoreNames.contains("packs"))
+          req.result.createObjectStore("packs", { keyPath: "id" });
+      };
+      req.onsuccess = function () { self.db = req.result; resolve(); };
+      req.onerror = function () { self.useMem = true; resolve(); };
+    });
+  },
+  all: function () {
+    var self = this;
+    return new Promise(function (resolve) {
+      if (self.useMem || !self.db) {
+        return resolve(Object.keys(self.mem).map(function (k) { return self.mem[k]; }));
+      }
+      var req;
+      try { req = self.db.transaction("packs", "readonly").objectStore("packs").getAll(); }
+      catch (e) { return resolve([]); }
+      req.onsuccess = function () { resolve(req.result || []); };
+      req.onerror = function () { resolve([]); };
+    });
+  },
+  put: function (pack) {
+    var self = this;
+    return new Promise(function (resolve) {
+      if (self.useMem || !self.db) { self.mem[pack.id] = pack; return resolve(); }
+      var tx = self.db.transaction("packs", "readwrite").objectStore("packs").put(pack);
+      tx.onsuccess = function () { resolve(); };
+      tx.onerror = function () { resolve(); };
+    });
+  },
+  del: function (id) {
+    var self = this;
+    return new Promise(function (resolve) {
+      if (self.useMem || !self.db) { delete self.mem[id]; return resolve(); }
+      var tx = self.db.transaction("packs", "readwrite").objectStore("packs").delete(id);
+      tx.onsuccess = function () { resolve(); };
+      tx.onerror = function () { resolve(); };
+    });
+  }
+};
+function validatePackData(d) {
+  var errors = [];
+  if (!d || typeof d !== "object") return ["pack is not a JSON object"];
+  if (d.format !== "mnemonic-drill-pack") errors.push("format must be mnemonic-drill-pack");
+  if (d.version !== 1) errors.push("version must be 1");
+  if (typeof d.id !== "string" || !/^[a-z0-9][a-z0-9_-]*$/.test(d.id))
+    errors.push("id must be lowercase letters, digits, - or _");
+  if (typeof d.name !== "string" || !d.name.trim()) errors.push("name must be non-empty");
+  if (!Array.isArray(d.pegs) || d.pegs.length !== 26) {
+    errors.push("pegs must be exactly 26 entries");
+    return errors;
+  }
+  var seen = {};
+  d.pegs.forEach(function (e) {
+    if (!e || typeof e !== "object") { errors.push("each peg must be an object"); return; }
+    if (typeof e.number !== "number" || e.number < 0 || e.number > 25 || seen[e.number])
+      errors.push("bad or duplicate peg number " + e.number);
+    seen[e.number] = true;
+    ["letter", "noun", "action"].forEach(function (k) {
+      if (typeof e[k] !== "string" || !e[k].trim())
+        errors.push("peg " + e.number + ": " + k + " must be non-empty");
+    });
+  });
+  if (Object.keys(seen).length !== 26) errors.push("pegs must cover 0-25 exactly once");
+  return errors;
+}
+function packFromData(d) {
+  return { id: d.id, name: d.name,
+    // Canonical order: pegs sorted by number, so every game that lays
+    // pegs out (notably the Peg Board) sees 0-25 in the same order.
+    pegs: d.pegs.map(function (e) {
+      return [e.number, e.letter, e.noun, e.action];
+    }).sort(function (a, b) { return a[0] - b[0]; }),
+    images: d.images || {}, sounds: d.sounds || {} };
+}
+function exportPackJSON(pack) {
+  return { format: "mnemonic-drill-pack", version: 1, id: pack.id,
+    name: pack.name,
+    pegs: pack.pegs.map(function (p) {
+      return { number: p[0], letter: p[1], noun: p[2], action: p[3] };
+    }),
+    images: pack.images, sounds: pack.sounds };
+}
+function refreshPackSelect() {
+  var sel = el("pack");
+  sel.innerHTML = "";
+  S.packList.forEach(function (p) {
+    var opt = document.createElement("option");
+    opt.value = p.id;
+    opt.textContent = p.name;
+    sel.appendChild(opt);
+  });
+  sel.value = S.pack.id;
+}
+function setPack(pack) {
+  S.pack = pack;
+  resetPerPeg();
+  S.score = 0; S.streak = 0; S.best = 0; S.correct = 0; S.answered = 0;
+  S.current = null; S.studyPeg = null; S.studyFlipped = false;
+  load();
+  refreshPackSelect();
+  save();
+  updateStats();
+  if (S.mode === "study") nextStudy(); else newQuestion();
+}
+function importPackData(d) {
+  var errors = validatePackData(d);
+  if (errors.length) return Promise.reject(new Error(errors.join("; ")));
+  if (S.packList.some(function (p) { return p.id === d.id; }))
+    return Promise.reject(new Error("a pack with id " + d.id + " already exists"));
+  var pack = packFromData(d);
+  return packStore.put(pack).then(function () {
+    S.packList.push(pack);
+    setPack(pack);
+    return pack;
+  });
+}
+function deletePackById(id) {
+  if (id === "builtin") return Promise.reject(new Error("builtin pack can't be deleted"));
+  return packStore.del(id).then(function () {
+    S.packList = S.packList.filter(function (p) { return p.id !== id; });
+    if (S.pack.id === id) setPack(BUILTIN_PACK);
+    else refreshPackSelect();
+  });
+}
+
+// --- Menu and new games (Peg Board, Memory Cards, Number Memorizer) ---
+var currentView = "menu";
+function showView(v) {
+  currentView = v;
+  ["menu", "drill", "board", "cards", "numbers"].forEach(function (k) {
+    el("view-" + k).hidden = (k !== v);
+  });
+}
+
+// Pure helpers, unit-testable through window.MnemonicDrill.
+function boardCells(shape, w, h) {
+  var cells = [];
+  for (var r = 0; r < h; r++) {
+    for (var c = 0; c < w; c++) {
+      var ok = true;
+      if (shape === "triangle") ok = (c <= r);
+      if (shape === "circle") {
+        var dx = (c - (w - 1) / 2) / (w / 2);
+        var dy = (r - (h - 1) / 2) / (h / 2);
+        ok = (dx * dx + dy * dy <= 1.0001);
+      }
+      if (ok) cells.push({ r: r, c: c, label: String.fromCharCode(65 + r) + c });
+    }
+  }
+  return cells.slice(0, 26);
+}
+function genNumber(fmt, rnd) {
+  rnd = rnd || Math.random;
+  var out = "";
+  for (var i = 0; i < fmt.length; i++)
+    out += (fmt[i] === "#") ? String(Math.floor(rnd() * 10)) : fmt[i];
+  return out;
+}
+function digitsOf(s) { return s.replace(/[^0-9]/g, "").split(""); }
+function weightedPick(list, rnd) {
+  rnd = rnd || Math.random;
+  var weights = list.map(function (it) { return (it.fail + 1) / (it.ok + 1) + 0.25; });
+  var total = 0;
+  weights.forEach(function (w) { total += w; });
+  var x = rnd() * total;
+  for (var i = 0; i < list.length; i++) {
+    x -= weights[i];
+    if (x <= 0) return list[i];
+  }
+  return list[list.length - 1];
+}
+
+// --- Peg Board ---
+var B = { shape: "rectangle", w: 5, h: 4, mode: "place", promptType: "random",
+  cells: [], pegs: [], remaining: [], current: null, score: 0, placed: 0,
+  armed: false, peekUntil: 0 };
+function boardPromptHTML(p, type) {
+  if (type === "picture") return imgTag(p[0]);
+  if (type === "number") return "<span>" + p[0] + "</span>";
+  if (type === "name") return "<span>" + p[2] + "</span>";
+  return "<span>" + p[3] + "</span>";
+}
+function boardPromptType() {
+  if (B.promptType !== "random") return B.promptType;
+  var types = ["picture", "number", "name", "action"];
+  return types[Math.floor(Math.random() * types.length)];
+}
+function startBoard() {
+  B.shape = el("board-shape").value;
+  B.w = Math.max(1, Math.min(8, parseInt(el("board-w").value, 10) || 5));
+  B.h = Math.max(1, Math.min(8, parseInt(el("board-h").value, 10) || 4));
+  // A board holds at most 26 pegs; trim the height (then width) so no
+  // square is left blank, and show the trimmed size in the inputs.
+  var trimmed = false;
+  while (B.w * B.h > 26) {
+    if (B.h > 1) B.h--;
+    else B.w--;
+    trimmed = true;
+  }
+  el("board-w").value = String(B.w);
+  el("board-h").value = String(B.h);
+  B.mode = el("board-mode").value;
+  B.promptType = el("board-prompt").value;
+  B.cells = boardCells(B.shape, B.w, B.h);
+  // Fixed placement, never shuffled: pegs sit in number order,
+  // left to right, top to bottom, so a peg always lands in the same
+  // square on the same board. Fox (5) is always the 6th square of a
+  // 5-wide rectangle board, wherever that board is opened.
+  B.pegs = pegs().slice().sort(function (a, b) { return a[0] - b[0]; })
+    .slice(0, B.cells.length);
+  B.remaining = B.pegs.slice();
+  B.score = 0; B.placed = 0; B.armed = false; B.peekUntil = 0;
+  el("board-note").textContent = trimmed
+    ? "Board trimmed to fit 26 pegs."
+    : ((B.cells.length < B.w * B.h)
+      ? "This shape holds " + B.cells.length + " pegs." : "");
+  el("board-feedback").innerHTML = "";
+  nextBoardPrompt();
+  renderBoard();
+  updateBoardScore();
+}
+function nextBoardPrompt() {
+  if (!B.remaining.length) { B.current = null; renderBoardPrompt(); return; }
+  B.current = B.remaining[Math.floor(Math.random() * B.remaining.length)];
+  B.armed = false;
+  renderBoardPrompt();
+}
+function renderBoardPrompt() {
+  var wrap = el("board-prompt-wrap");
+  wrap.innerHTML = "";
+  if (!B.current) {
+    wrap.innerHTML = '<div class="feedback"><span class="ok">Board complete!</span> '
+      + B.score + " pegs placed. Tap New board to play again.</div>";
+    return;
+  }
+  var chip = document.createElement("div");
+  chip.className = "prompt-chip";
+  chip.setAttribute("draggable", "true");
+  chip.innerHTML = boardPromptHTML(B.current, boardPromptType())
+    + '<span style="font-size:.9rem;font-weight:600">Place this peg on the board</span>';
+  chip.addEventListener("click", function () {
+    B.armed = !B.armed;
+    chip.classList.toggle("armed", B.armed);
+  });
+  chip.addEventListener("dragstart", function (e) {
+    try { e.dataTransfer.setData("text/plain", String(B.current[0])); } catch (err) {}
+  });
+  wrap.appendChild(chip);
+}
+function boardCellIndexForPeg(peg) {
+  for (var i = 0; i < B.pegs.length; i++) if (B.pegs[i][0] === peg[0]) return i;
+  return -1;
+}
+function boardAttempt(cellIdx) {
+  if (!B.current) return;
+  var grid = el("board-grid");
+  var cellEl = grid.querySelector('[data-cell="' + cellIdx + '"]');
+  if (boardCellIndexForPeg(B.current) === cellIdx) {
+    var placedPeg = B.current;
+    var placedLabel = B.cells[cellIdx].label;
+    B.score++; B.placed++;
+    B.remaining = B.remaining.filter(function (p) { return p[0] !== B.current[0]; });
+    playSound(String(B.current[0]));
+    el("board-feedback").innerHTML = '<span class="ok">Placed: ' + placedPeg[2]
+      + " (" + placedPeg[0] + ") on " + placedLabel + ".</span>";
+    nextBoardPrompt();
+    renderBoard();
+    updateBoardScore();
+    if (!B.current) playSound("correct");
+  } else {
+    playSound("wrong");
+    if (cellEl) {
+      cellEl.classList.add("flash-wrong");
+      setTimeout(function () { cellEl.classList.remove("flash-wrong"); }, 700);
+    }
+  }
+}
+function renderBoard() {
+  var grid = el("board-grid");
+  grid.style.gridTemplateColumns = "repeat(" + B.w + ", 1fr)";
+  grid.innerHTML = "";
+  var byKey = {};
+  B.cells.forEach(function (cell, i) { byKey[cell.r + ":" + cell.c] = i; });
+  var peeking = (Date.now() < B.peekUntil);
+  for (var r = 0; r < B.h; r++) {
+    for (var c = 0; c < B.w; c++) {
+      var idx = byKey[r + ":" + c];
+      var d = document.createElement("div");
+      if (idx === undefined) { d.className = "board-cell sea"; grid.appendChild(d); continue; }
+      var peg = B.pegs[idx];
+      var revealed = peeking || B.remaining.every(function (p) { return p[0] !== peg[0]; });
+      d.className = "board-cell" + (revealed ? " done" : "");
+      d.setAttribute("data-cell", String(idx));
+      if (revealed) {
+        d.innerHTML = imgTag(peg[0]) + '<span class="coord">#' + peg[0] + " " + B.cells[idx].label + " " + peg[2] + "</span>";
+      } else if (B.mode === "hide") {
+        d.innerHTML = "<span>?</span>";
+      } else {
+        d.innerHTML = '<span class="coord">' + B.cells[idx].label + "</span>";
+      }
+      (function (i) {
+        d.addEventListener("click", function () { boardAttempt(i); });
+        d.addEventListener("dragover", function (e) { e.preventDefault(); });
+        d.addEventListener("drop", function (e) { e.preventDefault(); boardAttempt(i); });
+      })(idx);
+      grid.appendChild(d);
+    }
+  }
+}
+function updateBoardScore() {
+  el("board-score").textContent = "Placed " + B.placed + "/" + B.pegs.length + " - score " + B.score;
+}
+
+// --- Memory Cards ---
+var C = { rows: 4, cols: 4, deck: [], first: -1, lock: false, matches: 0, moves: 0 };
+function cardBackHTML() {
+  if (S.pack.images && S.pack.images.back)
+    return '<div class="card-back"><img src="' + S.pack.images.back + '" alt=""></div>';
+  return '<div class="card-back">?</div>';
+}
+function attrFaceHTML(peg, attr) {
+  if (attr === "picture") return imgTag(peg[0]);
+  if (attr === "number") return '<span class="mem-face-num">' + peg[0] + "</span>";
+  if (attr === "letter") return '<span class="mem-face-num">' + peg[1] + "</span>";
+  if (attr === "name") return '<span class="mem-face-text">' + peg[2] + "</span>";
+  return '<span class="mem-face-text">' + peg[3] + "</span>";
+}
+var CARD_ATTRS = ["picture", "number", "letter", "name", "action"];
+function startCards() {
+  C.rows = Math.max(1, Math.min(6, parseInt(el("cards-rows").value, 10) || 4));
+  C.cols = Math.max(2, Math.min(6, parseInt(el("cards-cols").value, 10) || 4));
+  var total = C.rows * C.cols;
+  if (total % 2 !== 0) {
+    el("cards-note").textContent = "Rows x columns must be even, so every card has a pair.";
+    return;
+  }
+  el("cards-note").textContent = "";
+  el("cards-feedback").innerHTML = "";
+  var pairs = Math.min(total / 2, pegs().length);
+  var chosen = shuffle(pegs().slice()).slice(0, pairs);
+  var cards = [];
+  chosen.forEach(function (p) {
+    // Each pair is TWO DIFFERENT attributes of the same peg, so a match
+    // means recognizing the peg across its representations, not spotting
+    // an identical picture twice.
+    var attrs = shuffle(CARD_ATTRS.slice()).slice(0, 2);
+    cards.push({ peg: p, attr: attrs[0], up: false, matched: false });
+    cards.push({ peg: p, attr: attrs[1], up: false, matched: false });
+  });
+  C.deck = shuffle(cards);
+  C.first = -1; C.lock = false; C.matches = 0; C.moves = 0;
+  renderCards();
+  updateCardsScore();
+}
+function renderCards() {
+  var grid = el("cards-grid");
+  grid.style.gridTemplateColumns = "repeat(" + C.cols + ", 1fr)";
+  grid.innerHTML = "";
+  C.deck.forEach(function (card, i) {
+    var d = document.createElement("button");
+    d.type = "button";
+    d.className = "mem-card" + (card.matched ? " matched" : "");
+    d.innerHTML = (card.up || card.matched) ? attrFaceHTML(card.peg, card.attr) : cardBackHTML();
+    (function (idx) {
+      d.addEventListener("click", function () { flipCard(idx); });
+    })(i);
+    grid.appendChild(d);
+  });
+}
+function updateCardsScore() {
+  el("cards-score").textContent = "Pairs " + C.matches + "/" + (C.deck.length / 2) + " - moves " + C.moves;
+}
+function flipCard(i) {
+  var card = C.deck[i];
+  if (C.lock || card.up || card.matched) return;
+  card.up = true;
+  if (C.first < 0) { C.first = i; renderCards(); return; }
+  C.moves++;
+  var prev = C.deck[C.first];
+  if (prev.peg[0] === card.peg[0]) {
+    prev.matched = true; card.matched = true; C.matches++;
+    playSound(String(card.peg[0]));
+    C.first = -1;
+    renderCards();
+    updateCardsScore();
+    if (C.matches === C.deck.length / 2) {
+      playSound("correct");
+      el("cards-feedback").innerHTML = '<span class="ok">You found every pair!</span> Tap New game to play again.';
+    }
+  } else {
+    playSound("wrong");
+    C.lock = true;
+    var a = C.first, b = i;
+    C.first = -1;
+    renderCards();
+    updateCardsScore();
+    setTimeout(function () {
+      C.deck[a].up = false; C.deck[b].up = false; C.lock = false;
+      renderCards();
+    }, 900);
+  }
+}
+
+// --- Number Memorizer ---
+var N = { format: "###-###-####", maxList: 5, need: 3, list: [],
+  current: null, phase: "study", streak: 0, showAbove: true, showBelow: true,
+  showList: false };
+var CHEERS = ["Nice!", "Peg perfect!", "On fire!", "Locked in!", "Beautiful recall!"];
+function numAdd() {
+  N.list.push({ text: genNumber(N.format), ok: 0, fail: 0, last: [] });
+}
+function startNumbers() {
+  N.format = el("num-format").value || "###-###-####";
+  if (N.format.indexOf("#") < 0) {
+    el("num-note").textContent = "Format needs at least one # for a digit.";
+    return;
+  }
+  el("num-note").textContent = "";
+  N.maxList = Math.max(1, Math.min(20, parseInt(el("num-max").value, 10) || 5));
+  N.need = Math.max(1, Math.min(10, parseInt(el("num-need").value, 10) || 3));
+  N.showAbove = el("num-above").checked;
+  N.showBelow = el("num-below").checked;
+  N.list = []; N.streak = 0;
+  numAdd();
+  newNumberRound();
+}
+function newNumberRound() {
+  var candidates = N.list.filter(function (it) { return it !== N.current; });
+  N.current = weightedPick(candidates.length ? candidates : N.list);
+  N.phase = "study";
+  el("num-feedback").innerHTML = "";
+  renderNumbers();
+}
+function numRowHTML(kind) {
+  // One aligned row walking the format: digit cells and literal separators.
+  var fmt = N.current.text, digits = digitsOf(fmt), out = "", di = 0;
+  for (var i = 0; i < fmt.length; i++) {
+    var ch = fmt[i];
+    if (ch >= "0" && ch <= "9") {
+      var d = parseInt(ch, 10);
+      if (kind === "above") {
+        var show = N.showAbove && !(N.current.last[di]);
+        out += '<div class="num-cell" data-pos="' + di + '">' +
+          (show ? imgTag(d) : '<div style="width:52px;height:52px"></div>') + "</div>";
+      } else if (kind === "below") {
+        out += '<div class="num-cell" data-pos="' + di + '"></div>';
+      } else if (kind === "digits") {
+        out += '<div class="num-cell"><div class="num-digit">' + ch + "</div></div>";
+      } else if (kind === "review") {
+        var cls = N.current.last[di] ? " ok" : " bad";
+        out += '<div class="num-cell"><div class="num-digit' + cls + '">' + ch + "</div></div>";
+      } else if (kind === "input") {
+        out += '<div class="num-cell"><input data-pos="' + di + '" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="Digit ' + (di + 1) + '"></div>';
+      }
+      di++;
+    } else {
+      out += '<div class="num-sep">' + ch + "</div>";
+    }
+  }
+  return out;
+}
+function renderNumbers() {
+  var listEl = el("num-list");
+  listEl.innerHTML = "";
+  N.list.forEach(function (it, idx) {
+    var chip = document.createElement("span");
+    chip.className = "num-chip" + (it === N.current ? " current" : "");
+    chip.textContent = "Number " + (idx + 1) + " (" + it.ok + " wins)"
+      + (it === N.current ? " - current" : "");
+    listEl.appendChild(chip);
+  });
+  // The actual numbers stay hidden until the user asks to see them, so
+  // the list itself can't give the answers away.
+  var scrollEl = el("num-list-numbers");
+  scrollEl.hidden = !N.showList;
+  if (N.showList) {
+    scrollEl.innerHTML = "";
+    N.list.forEach(function (it, idx) {
+      var row = document.createElement("div");
+      row.textContent = "Number " + (idx + 1) + ": " + it.text + " (" + it.ok + " wins)";
+      scrollEl.appendChild(row);
+    });
+  }
+  var stage = el("num-stage");
+  var html = "";
+  if (N.phase === "study") {
+    html += '<div class="num-row" id="num-above-row">' + numRowHTML("above") + "</div>";
+    html += '<div class="num-row">' + numRowHTML("digits") + "</div>";
+    html += '<button class="bigbtn" id="num-test-btn">Test me</button>';
+  } else if (N.phase === "test") {
+    if (N.showAbove)
+      html += '<div class="num-row" id="num-above-row">' + numRowHTML("above") + "</div>";
+    html += '<div class="num-row">' + numRowHTML("input") + "</div>";
+    if (N.showBelow)
+      html += '<div class="num-row" id="num-below-row">' + numRowHTML("below") + "</div>";
+    html += '<button class="bigbtn" id="num-check-btn">Check</button>';
+  } else {
+    html += '<div class="num-row">' + numRowHTML("review") + "</div>";
+    html += '<button class="bigbtn" id="num-next-btn">Next number</button>';
+  }
+  html += '<p class="note">Streak: ' + N.streak + " - memorizing " + N.list.length + " number(s)</p>";
+  stage.innerHTML = html;
+  var testBtn = el("num-test-btn");
+  if (testBtn) testBtn.addEventListener("click", function () {
+    N.phase = "test";
+    renderNumbers();
+    var first = stage.querySelector("input[data-pos]");
+    if (first) first.focus();
+  });
+  var checkBtn = el("num-check-btn");
+  if (checkBtn) checkBtn.addEventListener("click", gradeNumbers);
+  var nextBtn = el("num-next-btn");
+  if (nextBtn) nextBtn.addEventListener("click", newNumberRound);
+  if (N.phase === "test") {
+    var inputs = stage.querySelectorAll("input[data-pos]");
+    inputs.forEach(function (inp) {
+      inp.addEventListener("input", function () {
+        inp.value = inp.value.replace(/[^0-9]/g, "").slice(0, 1);
+        if (N.showBelow) {
+          var below = stage.querySelector('#num-below-row [data-pos="' + inp.getAttribute("data-pos") + '"]');
+          if (below) below.innerHTML = inp.value ? imgTag(parseInt(inp.value, 10)) : "";
+        }
+        if (inp.value) {
+          var next = stage.querySelector('input[data-pos="' + (parseInt(inp.getAttribute("data-pos"), 10) + 1) + '"]');
+          if (next) next.focus();
+        }
+      });
+      inp.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); gradeNumbers(); }
+      });
+    });
+  }
+}
+function gradeNumbers() {
+  if (N.phase !== "test") return;
+  var stage = el("num-stage");
+  var digits = digitsOf(N.current.text);
+  var allOk = true, last = [];
+  var inputs = stage.querySelectorAll("input[data-pos]");
+  inputs.forEach(function (inp) {
+    var i = parseInt(inp.getAttribute("data-pos"), 10);
+    var ok = inp.value === digits[i];
+    last[i] = ok;
+    if (!ok) allOk = false;
+  });
+  N.current.last = last;
+  var fb = el("num-feedback");
+  if (allOk) {
+    N.current.ok++; N.streak++;
+    playSound("correct");
+    var cheer = CHEERS[Math.floor(Math.random() * CHEERS.length)];
+    fb.innerHTML = '<span class="ok">' + cheer + "</span> You got " + N.current.text + " right.";
+    if (N.list.length < N.maxList) {
+      numAdd();
+      fb.innerHTML += " New number added to your list.";
+    } else if (N.list.every(function (it) { return it.ok >= N.need; })) {
+      numAdd();
+      fb.innerHTML += " Every number hit " + N.need + " wins, so a new number joins the list.";
+    }
+  } else {
+    N.current.fail++; N.streak = 0;
+    playSound("wrong");
+    fb.innerHTML = '<span class="no">Not quite.</span> The number was ' + N.current.text
+      + ". Digits you got right lose their picture above next time.";
+  }
+  N.phase = "review";
+  renderNumbers();
+}
+
+// Wire the menu and the new games (script runs after the DOM above).
+document.querySelectorAll("[data-game]").forEach(function (b) {
+  b.addEventListener("click", function () {
+    var g = b.getAttribute("data-game");
+    showView(g);
+    if (g === "board") startBoard();
+    else if (g === "cards") startCards();
+    else if (g === "numbers") startNumbers();
+    else if (g === "drill") { if (S.mode === "study") nextStudy(); else newQuestion(); }
+  });
+});
+el("board-new-btn").addEventListener("click", startBoard);
+el("board-peek-btn").addEventListener("click", function () {
+  B.peekUntil = Date.now() + 3000;
+  renderBoard();
+  setTimeout(renderBoard, 3000);
+});
+el("board-menu-btn").addEventListener("click", function () { showView("menu"); });
+el("cards-new-btn").addEventListener("click", startCards);
+el("cards-menu-btn").addEventListener("click", function () { showView("menu"); });
+el("num-new-btn").addEventListener("click", startNumbers);
+el("num-show-btn").addEventListener("click", function () {
+  N.showList = !N.showList;
+  var btn = el("num-show-btn");
+  btn.setAttribute("aria-pressed", N.showList ? "true" : "false");
+  btn.textContent = N.showList ? "Hide numbers" : "Show numbers";
+  renderNumbers();
+});
+el("num-menu-btn").addEventListener("click", function () { showView("menu"); });
+
+function init() {
+  el("mode").addEventListener("change", function (e) { setMode(e.target.value); });
+  el("weak-btn").addEventListener("click", function () {
+    S.weakOnly = !S.weakOnly;
+    el("weak-btn").setAttribute("aria-pressed", S.weakOnly ? "true" : "false");
+    el("weak-btn").textContent = S.weakOnly ? "Weak only: on" : "Weak only";
+    save(); updateStats(); newQuestion();
+  });
+  el("sound-btn").addEventListener("click", function () {
+    S.soundOn = !S.soundOn;
+    el("sound-btn").setAttribute("aria-pressed", S.soundOn ? "true" : "false");
+    el("sound-btn").textContent = S.soundOn ? "Sound: on" : "Sound: off";
+    save();
+  });
+  el("next-btn").addEventListener("click", nextQuestion);
+  el("recall-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    gradeRecall();
+  });
+  el("study-card").addEventListener("click", function (e) {
+    if (e.target.closest && e.target.closest("button")) return;
+    S.studyFlipped = !S.studyFlipped;
+    showStudy();
+  });
+  el("study-next-btn").addEventListener("click", nextStudy);
+  el("reset-btn").addEventListener("click", function () {
+    if (!window.confirm("Reset all progress? Scores and mastered pegs will be cleared.")) return;
+    try { localStorage.removeItem(packKey()); } catch (e) {}
+    S.score = 0; S.streak = 0; S.best = 0; S.correct = 0; S.answered = 0;
+    pegs().forEach(function (p) { S.perPeg[p[0]] = { streak: 0, mastered: false }; });
+    updateStats();
+    if (S.mode === "study") nextStudy(); else newQuestion();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (currentView !== "drill") return;
+    if (S.mode === "study" || S.mode === "recall") {
+      if (e.key === " " || e.key === "Enter") {
+        if (S.mode === "study") { e.preventDefault(); S.studyFlipped = !S.studyFlipped; showStudy(); }
+      }
+      return;
+    }
+    var c = S.current;
+    if (!c) return;
+    if (!c.answered && ["1", "2", "3", "4"].indexOf(e.key) >= 0) {
+      var i = parseInt(e.key, 10) - 1;
+      if (c.choices[i] !== undefined) answer(c.choices[i]);
+    } else if (c.answered && (e.key === " " || e.key === "Enter")) {
+      e.preventDefault();
+      nextQuestion();
+    }
+  });
+  el("pack").addEventListener("change", function (e) {
+    var found = null;
+    S.packList.forEach(function (p) { if (p.id === e.target.value) found = p; });
+    if (found && found.id !== S.pack.id) setPack(found);
+  });
+  el("pack-import-btn").addEventListener("click", function () { el("pack-file").click(); });
+  el("pack-file").addEventListener("change", function (e) {
+    var file = e.target.files && e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        importPackData(JSON.parse(reader.result)).catch(function (err) {
+          window.alert("Could not import this pack: " + err.message);
+        });
+      } catch (err) {
+        window.alert("Could not import this pack: file is not valid JSON.");
+      }
+      e.target.value = "";
+    };
+    reader.readAsText(file);
+  });
+  el("pack-export-btn").addEventListener("click", function () {
+    try {
+      var blob = new Blob([JSON.stringify(exportPackJSON(S.pack), null, 2)],
+        { type: "application/json" });
+      if (typeof URL === "undefined" || !URL.createObjectURL) return;
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = S.pack.id + ".json";
+      a.click();
+    } catch (err) { /* download unavailable: pack stays in the app */ }
+  });
+  el("pack-delete-btn").addEventListener("click", function () {
+    if (S.pack.id === "builtin") {
+      window.alert("The built-in pack can't be deleted.");
+      return;
+    }
+    if (!window.confirm("Delete the pack \"" + S.pack.name + "\" and its pictures and sounds? This can't be undone."))
+      return;
+    deletePackById(S.pack.id).catch(function () {});
+  });
+  // Packs load first: the active pack decides the first question.
+  packStore.open().then(function () { return packStore.all(); }).then(function (stored) {
+    stored.forEach(function (d) {
+      if (!S.packList.some(function (p) { return p.id === d.id; }))
+        S.packList.push(d);
+    });
+    var activeId = null;
+    try { activeId = localStorage.getItem(STORE_KEY + ":active-pack"); } catch (e) {}
+    var target = BUILTIN_PACK;
+    S.packList.forEach(function (p) { if (p.id === activeId) target = p; });
+    el("mode").value = S.mode;
+    el("weak-btn").setAttribute("aria-pressed", S.weakOnly ? "true" : "false");
+    el("weak-btn").textContent = S.weakOnly ? "Weak only: on" : "Weak only";
+    el("sound-btn").setAttribute("aria-pressed", S.soundOn ? "true" : "false");
+    el("sound-btn").textContent = S.soundOn ? "Sound: on" : "Sound: off";
+    setPack(target);
+    setMode(S.mode);
+    showView("menu");
+  }).catch(function () {
+    // Storage failed (e.g. a local file on a phone): the game still
+    // starts with the built-in pack instead of stalling on a blank menu.
+    setPack(BUILTIN_PACK);
+    setMode(S.mode);
+    showView("menu");
+  });
+}
+window.MnemonicDrill = {
+  S: S, PEGS: PEGS, IMAGES: IMAGES, SOUNDS: SOUNDS,
+  newQuestion: newQuestion, answer: answer, gradeRecall: gradeRecall,
+  nextStudy: nextStudy, setMode: setMode, pool: pool,
+  masteredCount: masteredCount, updateStats: updateStats,
+  setPack: setPack, validatePackData: validatePackData,
+  importPackData: importPackData, deletePackById: deletePackById,
+  packStore: packStore, BUILTIN_PACK: BUILTIN_PACK,
+  showView: showView, boardCells: boardCells, genNumber: genNumber,
+  digitsOf: digitsOf, weightedPick: weightedPick,
+  startBoard: startBoard, startCards: startCards, startNumbers: startNumbers,
+  boardAttempt: boardAttempt, flipCard: flipCard, gradeNumbers: gradeNumbers,
+  B: B, C: C, N: N
+};
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", init);
+} else {
+  init();
+}
+</script>
+</body>
+</html>
+"""
+
+if __name__ == "__main__":
+    main()

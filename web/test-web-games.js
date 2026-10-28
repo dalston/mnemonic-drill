@@ -1,0 +1,165 @@
+// Node harness for the web app's new games. Stubs a minimal DOM, evals the
+// built HTML's script, and exercises the pure helpers plus game state.
+// Run: node web/test-web-games.js
+const fs = require("fs");
+const path = require("path");
+
+function makeEl(id) {
+  const el = {
+    id: id || "", hidden: false, innerHTML: "", textContent: "",
+    value: "", checked: false, style: {}, children: [],
+    classList: { _s: new Set(),
+      add(c) { this._s.add(c); }, remove(c) { this._s.delete(c); },
+      toggle(c, f) { if (f) this._s.add(c); else this._s.delete(c); },
+      contains(c) { return this._s.has(c); } },
+    setAttribute(k, v) { this["_" + k] = v; },
+    getAttribute(k) { return this["_" + k]; },
+    addEventListener() {}, removeEventListener() {},
+    appendChild(ch) { this.children.push(ch); return ch; },
+    querySelector() { return makeEl("q"); },
+    querySelectorAll() { return []; },
+    closest() { return null; },
+    focus() {}, click() {},
+  };
+  return el;
+}
+const byId = new Map();
+function getEl(id) {
+  if (!byId.has(id)) byId.set(id, makeEl(id));
+  return byId.get(id);
+}
+global.document = {
+  readyState: "complete",
+  getElementById: getEl,
+  createElement: (tag) => makeEl(tag),
+  querySelectorAll: () => [],
+  addEventListener() {},
+};
+const store = {};
+global.localStorage = {
+  getItem: (k) => (k in store ? store[k] : null),
+  setItem: (k, v) => { store[k] = v; },
+  removeItem: (k) => { delete store[k]; },
+};
+global.window = { indexedDB: undefined, confirm: () => true, alert: () => {} };
+global.Audio = class { constructor() {} play() {} };
+
+const html = fs.readFileSync(path.join(__dirname, "mnemonic-drill.html"), "utf8");
+const script = html.slice(html.indexOf("<script>") + 8, html.lastIndexOf("</script>"));
+eval(script);
+
+let failures = 0;
+function check(name, cond, extra) {
+  if (cond) console.log("ok: " + name);
+  else { failures++; console.log("FAIL: " + name + (extra !== undefined ? " (" + extra + ")" : "")); }
+}
+function eq(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+
+(async () => {
+  await new Promise((r) => setTimeout(r, 100)); // packStore async init
+  const M = window.MnemonicDrill;
+
+  // Pure helpers
+  check("rect 5x4 = 20 cells", M.boardCells("rectangle", 5, 4).length === 20);
+  check("rect labels A0..D4 (0-based, matching peg numbers)",
+    M.boardCells("rectangle", 5, 4)[0].label === "A0" &&
+    M.boardCells("rectangle", 5, 4)[5].label === "B0" &&
+    M.boardCells("rectangle", 5, 4)[19].label === "D4");
+  check("triangle 4 rows = 10 cells", M.boardCells("triangle", 5, 4).length === 10);
+  check("circle 5x5 = 21 cells", M.boardCells("circle", 5, 5).length === 21);
+  check("cells cap at 26", M.boardCells("rectangle", 8, 8).length === 26);
+  check("genNumber keeps separators", M.genNumber("###-###-####", () => 0.5) === "555-555-5555");
+  check("genNumber all zeros", M.genNumber("#####", () => 0) === "00000");
+  check("digitsOf strips separators", eq(M.digitsOf("555-1234"), ["5", "5", "5", "1", "2", "3", "4"]));
+  const wlist = [{ ok: 0, fail: 9 }, { ok: 9, fail: 0 }];
+  check("weightedPick favors trouble (rnd 0)", M.weightedPick(wlist, () => 0) === wlist[0]);
+  check("weightedPick can pick comfortable (rnd .99)", M.weightedPick(wlist, () => 0.99) === wlist[1]);
+
+  // Board game
+  getEl("board-shape").value = "rectangle";
+  getEl("board-w").value = "5";
+  getEl("board-h").value = "4";
+  getEl("board-mode").value = "place";
+  getEl("board-prompt").value = "number";
+  M.startBoard();
+  check("board starts with 20 pegs", M.B.cells.length === 20 && M.B.pegs.length === 20);
+  check("board pegs in number order",
+    M.B.pegs.every((p, i) => p[0] === i));
+  check("fox (5) is the 6th square of a 5-wide board", M.B.pegs[5][2] === "Fox");
+  check("fox (5) square is labeled B0",
+    M.B.cells[5].label === "B0");
+  const firstLayout = M.B.pegs.map((p) => p[0]).join(",");
+  M.startBoard();
+  check("same board settings give the same layout",
+    M.B.pegs.map((p) => p[0]).join(",") === firstLayout);
+  const savedOrder = M.S.pack.pegs.slice();
+  M.S.pack.pegs.reverse();
+  M.startBoard();
+  check("board stays in number order even from a shuffled pack",
+    M.B.pegs.every((p, i) => p[0] === i));
+  M.S.pack.pegs = savedOrder;
+  M.startBoard();
+  check("board prompt is a board peg",
+    M.B.current !== null && M.B.pegs.some((p) => p[0] === M.B.current[0]));
+  const correctIdx = M.B.pegs.findIndex((p) => p[0] === M.B.current[0]);
+  const wrongIdx = (correctIdx + 1) % M.B.pegs.length;
+  M.boardAttempt(wrongIdx);
+  check("wrong board attempt scores nothing", M.B.placed === 0);
+  M.boardAttempt(correctIdx);
+  check("correct board attempt places peg", M.B.placed === 1 && M.B.remaining.length === 19);
+  check("correct board attempt names the placed peg",
+    getEl("board-feedback").innerHTML.includes("Placed:"));
+  getEl("board-w").value = "8";
+  getEl("board-h").value = "8";
+  M.startBoard();
+  check("8x8 board trims to at most 26 pegs",
+    M.B.cells.length <= 26 && M.B.w * M.B.h <= 26);
+  getEl("board-w").value = "";
+  getEl("board-h").value = "";
+
+  // Cards game
+  getEl("cards-rows").value = "2";
+  getEl("cards-cols").value = "2";
+  M.startCards();
+  check("cards 2x2 = 4 cards, 2 pairs", M.C.deck.length === 4);
+  const pair = {};
+  let a = -1, b = -1;
+  M.C.deck.forEach((card, i) => {
+    if (pair[card.peg[0]] === undefined) pair[card.peg[0]] = i;
+    else { a = pair[card.peg[0]]; b = i; }
+  });
+  check("pair cards show different attributes",
+    M.C.deck[a].attr !== M.C.deck[b].attr,
+    M.C.deck[a].attr + " vs " + M.C.deck[b].attr);
+  M.flipCard(a);
+  M.flipCard(b);
+  check("matching pair stays up", M.C.matches === 1 && M.C.deck[a].matched && M.C.deck[b].matched);
+
+  // Numbers game
+  getEl("num-format").value = "###-##";
+  getEl("num-max").value = "5";
+  getEl("num-need").value = "3";
+  getEl("num-above").checked = true;
+  getEl("num-below").checked = true;
+  M.startNumbers();
+  check("numbers starts with 1 number", M.N.list.length === 1);
+  check("number matches format", /^\d{3}-\d{2}$/.test(M.N.list[0].text));
+  check("list chips do not reveal the number",
+    getEl("num-list").children.every((ch) => !ch.textContent.includes(M.N.list[0].text)));
+  check("number list hidden until asked", getEl("num-list-numbers").hidden === true);
+  M.N.phase = "test";
+  M.gradeNumbers(); // stub DOM yields no inputs; exercises the success path
+  check("success grows the list", M.N.list.length === 2);
+
+  // Old drill still initializes
+  check("drill question exists", M.S.current !== null && M.S.current.peg !== undefined);
+
+  // No duplicate element ids in the built file (pack/sound controls moved once)
+  ["id=\"pack\"", "id=\"sound-btn\"", "id=\"pack-file\"", "id=\"board-grid\"", "id=\"cards-grid\"", "id=\"num-stage\""].forEach((id) => {
+    const n = html.split(id).length - 1;
+    check("exactly one " + id, n === 1, "found " + n);
+  });
+
+  console.log(failures === 0 ? "ALL CHECKS PASSED" : failures + " FAILURES");
+  process.exit(failures === 0 ? 0 : 1);
+})().catch((e) => { console.error("HARNESS ERROR", e); process.exit(2); });
