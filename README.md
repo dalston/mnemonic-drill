@@ -23,13 +23,23 @@ Open `web/mnemonic-drill.html` in any modern browser.
     the file (menu, then the star) or reopen it from Downloads.
   - If buttons do not respond at all, check the downloaded file size
     first: a truncated download is the usual cause. The current file is
-    about 1.45 MB.
+    about 1.46 MB.
 
 ## Install
 
 See [INSTALL.md](INSTALL.md) for Android, Linux (openSUSE Tumbleweed),
 Windows, iOS, and Chromebook. Linux and Windows installer scripts are
 included: `install.sh` and `Install.ps1`.
+
+## Interface
+
+A command bar sits at the top of the page: a Back button (inside a
+game), a Games menu, and a sound toggle. Below the bar, a grab-bar
+opens the Settings tray: press it, or drag it down, to slide the tray
+open; drag it up (or press again) to close it. The tray shows settings
+for the game on screen; on the main menu it holds app-wide settings
+(peg pack selection and management). The look is a dark console in the
+style of the computer interfaces in Ender's Game.
 
 ## Games
 
@@ -44,7 +54,8 @@ included: `install.sh` and `Install.ps1`.
   until matched).
 - **Memory Cards.** Concentration. Each pair is two different attributes
   of the same peg, for example an Umbrella picture matching 20, or King
-  matching Kicking.
+  matching Kicking. Flipped cards have a white background, so the words
+  stay readable against the dark theme.
 - **Number Memorizer.** Enter a number format (for example
   `###-###-####`), study it with a peg picture above each digit, then
   type it back from memory with a peg picture under each digit you type.

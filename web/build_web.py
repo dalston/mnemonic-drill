@@ -103,27 +103,23 @@ TEMPLATE = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#312e81">
+<meta name="theme-color" content="#04070d">
 <title>Mnemonic Drill</title>
 <style>
   :root {
-    --bg: #f4f4f8; --card: #ffffff; --text: #1f2937; --muted: #6b7280;
-    --accent: #4338ca; --accent-soft: #eef2ff; --good: #15803d;
-    --good-soft: #dcfce7; --bad: #b91c1c; --bad-soft: #fee2e2;
-    --border: #e5e7eb; --shadow: 0 2px 10px rgba(0,0,0,.08);
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #111827; --card: #1f2937; --text: #f3f4f6; --muted: #9ca3af;
-      --accent: #818cf8; --accent-soft: #312e81; --good: #4ade80;
-      --good-soft: #14532d; --bad: #f87171; --bad-soft: #7f1d1d;
-      --border: #374151; --shadow: 0 2px 10px rgba(0,0,0,.35);
-    }
+    --bg: #04070d; --card: #0a1626; --text: #d7f6ff; --muted: #7fb3c8;
+    --accent: #35e0ff; --accent-soft: #0b2a3a; --good: #4ade80;
+    --good-soft: #0d2f1d; --bad: #ff6b6b; --bad-soft: #3a1010;
+    --border: #1e4a5f; --shadow: none; --amber: #ffb454;
   }
   * { box-sizing: border-box; }
   body {
     margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     background: var(--bg); color: var(--text);
+    background-image:
+      linear-gradient(rgba(53,224,255,.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(53,224,255,.05) 1px, transparent 1px);
+    background-size: 28px 28px;
     padding: max(12px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom));
   }
   main { max-width: 560px; margin: 0 auto; }
@@ -239,7 +235,8 @@ TEMPLATE = r"""<!DOCTYPE html>
     touch-action: manipulation; -webkit-tap-highlight-color: transparent;
   }
   .mem-card img { width: 100%; height: 100%; object-fit: contain; }
-  .mem-card.matched { border-color: var(--good); background: var(--good-soft); }
+  .mem-card.face-up { background: #ffffff; color: #1f2937; }
+  .mem-card.matched { border-color: var(--good); }
   .mem-face-num { font-size: 2.4rem; font-weight: 800; }
   .mem-face-text { font-size: 1.25rem; font-weight: 700; text-align: center; }
   .num-list-scroll {
@@ -276,26 +273,205 @@ TEMPLATE = r"""<!DOCTYPE html>
     font-size: .9rem; background: var(--card);
   }
   .num-chip.current { border-color: var(--accent); font-weight: 700; background: var(--accent-soft); }
+  /* Angular console cuts on the main panels and buttons. */
+  .card, .toggle, .bigbtn, .choice, .stat {
+    clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+  }
+  .toggle, .bigbtn, .choice { border-radius: 0; }
+  /* Command bar, Games menu, grab-bar, sliding Settings tray. */
+  .topbar {
+    position: sticky; top: 0; z-index: 50;
+    background: linear-gradient(180deg, #0d2138, #071224);
+    border: 1px solid var(--border); border-top: 3px solid var(--accent);
+    box-shadow: inset 0 0 24px rgba(53,224,255,.07);
+    padding: 10px 10px 12px; margin-bottom: 0;
+  }
+  .topbar-row { display: flex; align-items: center; gap: 8px; }
+  .brand {
+    font-family: Consolas, "Lucida Console", monospace; font-weight: 700;
+    letter-spacing: .12em; font-size: .95rem; white-space: nowrap; color: var(--text);
+  }
+  .brand span { color: var(--accent); }
+  .view-name {
+    font-family: Consolas, "Lucida Console", monospace; font-size: .75rem;
+    letter-spacing: .14em; text-transform: uppercase; color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .topbar-spacer { flex: 1; }
+  .bar-btn {
+    min-height: 44px; padding: 0 12px; border: 1px solid var(--border);
+    background: #0d2138; color: var(--text); cursor: pointer;
+    font-family: Consolas, "Lucida Console", monospace; font-size: .85rem;
+    letter-spacing: .06em; text-transform: uppercase;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  .bar-btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  #back-btn { width: 44px; padding: 0; font-size: 1.4rem; line-height: 1; }
+  .games-wrap { position: relative; }
+  .games-drop {
+    position: absolute; right: 0; top: calc(100% + 6px); z-index: 60;
+    min-width: 230px; background: #0a1a2e; border: 1px solid var(--accent);
+    padding: 6px; display: flex; flex-direction: column; gap: 4px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.5);
+  }
+  .games-drop[hidden] { display: none; }
+  .games-drop button {
+    min-height: 48px; margin: 0; text-align: left; background: transparent;
+    border: 1px solid transparent; color: var(--text); font-size: 1rem;
+    padding: 0 12px; cursor: pointer;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  .games-drop button:hover { border-color: var(--border); background: var(--accent-soft); }
+  .grab-bar {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 200px; min-height: 30px; margin: 10px auto 0;
+    background: #0d2138; border: 1px solid var(--border); border-bottom: none;
+    color: var(--muted); cursor: pointer;
+    font-family: Consolas, "Lucida Console", monospace; font-size: .75rem;
+    letter-spacing: .18em; text-transform: uppercase;
+    clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 100%, 0 100%);
+    touch-action: none; -webkit-tap-highlight-color: transparent;
+  }
+  .grab-bar .grip { width: 28px; height: 8px; border-top: 2px solid currentColor; border-bottom: 2px solid currentColor; }
+  .grab-bar[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
+  .tray-wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .35s ease; }
+  .tray-wrap.open { grid-template-rows: 1fr; }
+  .tray-inner { overflow: hidden; min-height: 0; }
+  .tray {
+    background: #081426; border: 1px solid var(--border); border-top: none;
+    padding: 0 12px 12px; margin-bottom: 12px;
+  }
+  .tray-title {
+    font-family: Consolas, "Lucida Console", monospace; font-size: .8rem;
+    letter-spacing: .16em; text-transform: uppercase; color: var(--accent);
+    padding: 12px 0 8px; border-bottom: 1px solid var(--border); margin-bottom: 10px;
+  }
+  .tray-section .controls { margin-bottom: 0; }
+  .tray-section .small-row:last-child { margin-bottom: 0; }
+  .tray-note { color: var(--muted); font-size: .9rem; margin: 8px 0 0; }
+  @media (max-width: 480px) {
+    .view-name { display: none; }
+    .brand { font-size: .8rem; }
+    .bar-btn { padding: 0 8px; font-size: .8rem; }
+  }
 </style>
 </head>
 <body>
 <main>
-  <h1>Mnemonic Drill</h1>
-  <p class="sub">Your 0&ndash;25 foundation. Pick a game, or study a card.</p>
-
-  <div class="controls">
-    <select id="pack" aria-label="Peg pack"><option value="builtin">Refined (0–25)</option></select>
-    <button class="toggle" id="pack-import-btn">Import pack</button>
-    <button class="toggle" id="pack-export-btn">Export pack</button>
-    <button class="toggle" id="pack-delete-btn">Delete pack</button>
-    <button class="toggle" id="sound-btn" aria-pressed="true">Sound: on</button>
-    <input type="file" id="pack-file" accept=".json,application/json" hidden>
+  <header class="topbar">
+    <div class="topbar-row">
+      <button class="bar-btn" id="back-btn" hidden aria-label="Back to main menu" title="Back to menu">&larr;</button>
+      <div class="brand">MNEMONIC <span>DRILL</span></div>
+      <div class="view-name" id="view-name">Main Menu</div>
+      <div class="topbar-spacer"></div>
+      <div class="games-wrap">
+        <button class="bar-btn" id="games-btn" aria-haspopup="true" aria-expanded="false">Games &#9662;</button>
+        <div class="games-drop" id="games-drop" hidden>
+          <button data-game="menu">Main Menu</button>
+          <button data-game="drill">Peg Drill (classic)</button>
+          <button data-game="board">Peg Board (spatial)</button>
+          <button data-game="cards">Memory Cards</button>
+          <button data-game="numbers">Number Memorizer</button>
+        </div>
+      </div>
+      <button class="bar-btn" id="sound-btn" aria-pressed="true">Sound: on</button>
+    </div>
+    <button class="grab-bar" id="grab-bar" aria-expanded="false" aria-controls="tray" title="Settings">
+      <span class="grip"></span><span>Settings</span><span id="grab-chev">&#9662;</span>
+    </button>
+  </header>
+  <div class="tray-wrap" id="tray-wrap">
+    <div class="tray-inner">
+      <div class="tray" id="tray">
+        <div class="tray-title" id="tray-title">App Settings</div>
+        <div class="tray-section" id="tray-app">
+          <div class="controls">
+            <select id="pack" aria-label="Peg pack"><option value="builtin">Refined (0–25)</option></select>
+            <button class="toggle" id="pack-import-btn">Import pack</button>
+            <button class="toggle" id="pack-export-btn">Export pack</button>
+            <button class="toggle" id="pack-delete-btn">Delete pack</button>
+            <input type="file" id="pack-file" accept=".json,application/json" hidden>
+          </div>
+          <p class="tray-note">Pack changes apply to every game.</p>
+        </div>
+        <div class="tray-section" id="tray-drill" hidden>
+          <div class="controls">
+            <select id="mode" aria-label="Drill mode">
+              <option value="num-pic">Number &rarr; Picture</option>
+              <option value="pic-num">Picture &rarr; Number</option>
+              <option value="letter-pic">Letter &rarr; Picture</option>
+              <option value="num-action">Number &rarr; Action</option>
+              <option value="recall">Type the picture</option>
+              <option value="study">Study cards</option>
+            </select>
+            <button class="toggle" id="weak-btn" aria-pressed="false">Weak only</button>
+          </div>
+          <p class="note" id="pool-note" hidden>All pegs mastered &mdash; showing everything.</p>
+        </div>
+        <div class="tray-section" id="tray-board" hidden>
+          <div class="small-row">
+            <label>Shape
+              <select id="board-shape">
+                <option value="rectangle">Rectangle</option>
+                <option value="triangle">Triangle</option>
+                <option value="circle">Circle</option>
+              </select>
+            </label>
+            <label>Width <input type="number" id="board-w" value="5" min="1" max="8"></label>
+            <label>Height <input type="number" id="board-h" value="4" min="1" max="8"></label>
+          </div>
+          <div class="small-row">
+            <label>Play
+              <select id="board-mode">
+                <option value="place">Place it (drag or tap)</option>
+                <option value="hide">Hidden pegs</option>
+              </select>
+            </label>
+            <label>Prompt
+              <select id="board-prompt">
+                <option value="random">Random</option>
+                <option value="picture">Picture</option>
+                <option value="number">Number</option>
+                <option value="name">Name</option>
+                <option value="action">Action</option>
+              </select>
+            </label>
+          </div>
+          <div class="small-row">
+            <button class="toggle" id="board-new-btn">New board</button>
+            <button class="toggle" id="board-peek-btn">Peek layout (3s)</button>
+            <span id="board-score" class="menu-desc" style="margin:0"></span>
+          </div>
+        </div>
+        <div class="tray-section" id="tray-cards" hidden>
+          <div class="small-row">
+            <label>Rows <input type="number" id="cards-rows" value="4" min="1" max="6"></label>
+            <label>Columns <input type="number" id="cards-cols" value="4" min="2" max="6"></label>
+            <button class="toggle" id="cards-new-btn">New game</button>
+            <span id="cards-score" class="menu-desc" style="margin:0"></span>
+          </div>
+        </div>
+        <div class="tray-section" id="tray-numbers" hidden>
+          <div class="small-row">
+            <label>Format <input type="text" id="num-format" value="###-###-####" placeholder="###-###-####"></label>
+            <label>Max numbers <input type="number" id="num-max" value="5" min="1" max="20"></label>
+            <label>Wins to unlock <input type="number" id="num-need" value="3" min="1" max="10"></label>
+          </div>
+          <div class="small-row">
+            <label><input type="checkbox" id="num-above" checked> Peg pictures above</label>
+            <label><input type="checkbox" id="num-below" checked> Peg pictures below guesses</label>
+            <button class="toggle" id="num-new-btn">New set</button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div id="view-menu">
     <div class="card">
       <h2 style="margin-top:0">Pick a game</h2>
-      <p class="menu-desc">All games use the active peg pack above.</p>
+      <p class="menu-desc">Your 0&ndash;25 foundation. All games use the active peg pack; open Settings from the menu bar to change it.</p>
       <button class="bigbtn menu-btn" data-game="drill">Peg Drill (classic)</button>
       <p class="menu-desc">Number, picture, letter and action questions, plus study cards.</p>
       <button class="bigbtn menu-btn secondary" data-game="board">Peg Board (spatial)</button>
@@ -316,19 +492,6 @@ TEMPLATE = r"""<!DOCTYPE html>
     <div class="stat"><b id="st-mastered">0/26</b><span>Mastered</span></div>
   </div>
   <div class="bar"><i id="master-bar"></i></div>
-
-  <div class="controls">
-    <select id="mode" aria-label="Drill mode">
-      <option value="num-pic">Number &rarr; Picture</option>
-      <option value="pic-num">Picture &rarr; Number</option>
-      <option value="letter-pic">Letter &rarr; Picture</option>
-      <option value="num-action">Number &rarr; Action</option>
-      <option value="recall">Type the picture</option>
-      <option value="study">Study cards</option>
-    </select>
-    <button class="toggle" id="weak-btn" aria-pressed="false">Weak only</button>
-  </div>
-  <p class="note" id="pool-note" hidden>All pegs mastered &mdash; showing everything.</p>
 
   <div class="card" id="game-card">
     <div class="prompt" id="prompt"></div>
@@ -360,41 +523,7 @@ TEMPLATE = r"""<!DOCTYPE html>
   <div id="view-board" hidden>
     <div class="card">
       <h2 style="margin-top:0">Peg Board</h2>
-      <p class="menu-desc">Each peg lives in one square, always in number order, left to right, top to bottom, starting at peg 1. Fox (5) always lands in the same square on the same board, so you memorize places, not just pegs. Squares are labeled with 1-based columns (A1, B1, …) so the first square holds the first object.</p>
-      <div class="small-row">
-        <label>Shape
-          <select id="board-shape">
-            <option value="rectangle">Rectangle</option>
-            <option value="triangle">Triangle</option>
-            <option value="circle">Circle</option>
-          </select>
-        </label>
-        <label>Width <input type="number" id="board-w" value="5" min="1" max="8"></label>
-        <label>Height <input type="number" id="board-h" value="4" min="1" max="8"></label>
-      </div>
-      <div class="small-row">
-        <label>Play
-          <select id="board-mode">
-            <option value="place">Place it (drag or tap)</option>
-            <option value="hide">Hidden pegs</option>
-          </select>
-        </label>
-        <label>Prompt
-          <select id="board-prompt">
-            <option value="random">Random</option>
-            <option value="picture">Picture</option>
-            <option value="number">Number</option>
-            <option value="name">Name</option>
-            <option value="action">Action</option>
-          </select>
-        </label>
-      </div>
-      <div class="small-row">
-        <button class="toggle" id="board-new-btn">New board</button>
-        <button class="toggle" id="board-peek-btn">Peek layout (3s)</button>
-        <button class="toggle" id="board-menu-btn">Menu</button>
-        <span id="board-score" class="menu-desc" style="margin:0"></span>
-      </div>
+      <p class="menu-desc">Each peg lives in one square, always in number order, left to right, top to bottom, starting at peg 1. Fox (5) always lands in the same square on the same board, so you memorize places, not just pegs. Squares are labeled with 1-based columns (A1, B1, …) so the first square holds the first object. Board setup lives in Settings, on the menu bar.</p>
       <div id="board-prompt-wrap" style="margin:10px 0"></div>
       <div class="board-wrap"><div class="board-grid" id="board-grid"></div></div>
       <div class="feedback" id="board-feedback"></div>
@@ -405,14 +534,7 @@ TEMPLATE = r"""<!DOCTYPE html>
   <div id="view-cards" hidden>
     <div class="card">
       <h2 style="margin-top:0">Memory Cards</h2>
-      <p class="menu-desc">Flip two cards. They match when they show different attributes of the same peg: picture, number, letter, name, or action. Card backs come from the active peg pack when it has one.</p>
-      <div class="small-row">
-        <label>Rows <input type="number" id="cards-rows" value="4" min="1" max="6"></label>
-        <label>Columns <input type="number" id="cards-cols" value="4" min="2" max="6"></label>
-        <button class="toggle" id="cards-new-btn">New game</button>
-        <button class="toggle" id="cards-menu-btn">Menu</button>
-        <span id="cards-score" class="menu-desc" style="margin:0"></span>
-      </div>
+      <p class="menu-desc">Flip two cards. They match when they show different attributes of the same peg: picture, number, letter, name, or action. Card backs come from the active peg pack when it has one. Game setup lives in Settings, on the menu bar.</p>
       <div class="cards-grid" id="cards-grid"></div>
       <div class="feedback" id="cards-feedback"></div>
       <p class="note" id="cards-note"></p>
@@ -422,18 +544,7 @@ TEMPLATE = r"""<!DOCTYPE html>
   <div id="view-numbers" hidden>
     <div class="card">
       <h2 style="margin-top:0">Number Memorizer</h2>
-      <p class="menu-desc">Study a number, then type it from memory. Peg pictures fade away as each digit gets solid.</p>
-      <div class="small-row">
-        <label>Format <input type="text" id="num-format" value="###-###-####" placeholder="###-###-####"></label>
-        <label>Max numbers <input type="number" id="num-max" value="5" min="1" max="20"></label>
-        <label>Wins to unlock <input type="number" id="num-need" value="3" min="1" max="10"></label>
-      </div>
-      <div class="small-row">
-        <label><input type="checkbox" id="num-above" checked> Peg pictures above</label>
-        <label><input type="checkbox" id="num-below" checked> Peg pictures below guesses</label>
-        <button class="toggle" id="num-new-btn">New set</button>
-        <button class="toggle" id="num-menu-btn">Menu</button>
-      </div>
+      <p class="menu-desc">Study a number, then type it from memory. Peg pictures fade away as each digit gets solid. Number setup lives in Settings, on the menu bar.</p>
       <div class="num-list" id="num-list"></div>
       <div class="small-row" style="justify-content:center">
         <button class="toggle" id="num-show-btn" aria-pressed="false">Show numbers</button>
@@ -856,12 +967,40 @@ function deletePackById(id) {
 
 // --- Menu and new games (Peg Board, Memory Cards, Number Memorizer) ---
 var currentView = "menu";
+var trayOpen = false;
+var VIEW_NAMES = { menu: "Main Menu", drill: "Peg Drill", board: "Peg Board",
+  cards: "Memory Cards", numbers: "Number Memorizer" };
+var TRAY_TITLES = { menu: "App Settings", drill: "Peg Drill Settings",
+  board: "Peg Board Settings", cards: "Memory Cards Settings",
+  numbers: "Number Memorizer Settings" };
 function showView(v) {
   currentView = v;
   ["menu", "drill", "board", "cards", "numbers"].forEach(function (k) {
     el("view-" + k).hidden = (k !== v);
   });
+  el("view-name").textContent = VIEW_NAMES[v] || v;
+  el("back-btn").hidden = (v === "menu");
+  ["app", "drill", "board", "cards", "numbers"].forEach(function (k) {
+    el("tray-" + k).hidden = ((v === "menu" ? "app" : v) !== k);
+  });
+  el("tray-title").textContent = TRAY_TITLES[v] || "Settings";
+  closeTray();
+  el("games-drop").hidden = true;
+  el("games-btn").setAttribute("aria-expanded", "false");
 }
+function openTray() {
+  trayOpen = true;
+  el("tray-wrap").classList.add("open");
+  el("grab-bar").setAttribute("aria-expanded", "true");
+  el("grab-chev").textContent = "▴";
+}
+function closeTray() {
+  trayOpen = false;
+  el("tray-wrap").classList.remove("open");
+  el("grab-bar").setAttribute("aria-expanded", "false");
+  el("grab-chev").textContent = "▾";
+}
+function toggleTray() { if (trayOpen) closeTray(); else openTray(); }
 
 // Pure helpers, unit-testable through window.MnemonicDrill.
 function boardCells(shape, w, h) {
@@ -1095,7 +1234,7 @@ function renderCards() {
   C.deck.forEach(function (card, i) {
     var d = document.createElement("button");
     d.type = "button";
-    d.className = "mem-card" + (card.matched ? " matched" : "");
+    d.className = "mem-card" + ((card.up || card.matched) ? " face-up" : "") + (card.matched ? " matched" : "");
     d.innerHTML = (card.up || card.matched) ? attrFaceHTML(card.peg, card.attr) : cardBackHTML();
     (function (idx) {
       d.addEventListener("click", function () { flipCard(idx); });
@@ -1320,9 +1459,7 @@ el("board-peek-btn").addEventListener("click", function () {
   renderBoard();
   setTimeout(renderBoard, 3000);
 });
-el("board-menu-btn").addEventListener("click", function () { showView("menu"); });
 el("cards-new-btn").addEventListener("click", startCards);
-el("cards-menu-btn").addEventListener("click", function () { showView("menu"); });
 el("num-new-btn").addEventListener("click", startNumbers);
 el("num-show-btn").addEventListener("click", function () {
   N.showList = !N.showList;
@@ -1331,7 +1468,42 @@ el("num-show-btn").addEventListener("click", function () {
   btn.textContent = N.showList ? "Hide numbers" : "Show numbers";
   renderNumbers();
 });
-el("num-menu-btn").addEventListener("click", function () { showView("menu"); });
+el("back-btn").addEventListener("click", function () { showView("menu"); });
+el("games-btn").addEventListener("click", function () {
+  var drop = el("games-drop");
+  var willOpen = drop.hidden;
+  drop.hidden = !willOpen;
+  el("games-btn").setAttribute("aria-expanded", willOpen ? "true" : "false");
+});
+document.addEventListener("click", function (e) {
+  var t = e.target;
+  var inside = false;
+  try { inside = !!(t && t.closest && t.closest(".games-wrap")); } catch (err) { inside = false; }
+  if (!inside) {
+    el("games-drop").hidden = true;
+    el("games-btn").setAttribute("aria-expanded", "false");
+  }
+});
+(function () {
+  var grab = el("grab-bar");
+  var startY = 0, dragged = false, suppressClick = false;
+  grab.addEventListener("pointerdown", function (e) {
+    startY = e.clientY; dragged = false;
+    try { grab.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  grab.addEventListener("pointermove", function (e) {
+    var dy = e.clientY - startY;
+    if (dy > 28) { dragged = true; openTray(); }
+    else if (dy < -28) { dragged = true; closeTray(); }
+  });
+  grab.addEventListener("pointerup", function () {
+    if (dragged) suppressClick = true;
+  });
+  grab.addEventListener("click", function () {
+    if (suppressClick) { suppressClick = false; return; }
+    toggleTray();
+  });
+})();
 
 function init() {
   el("mode").addEventListener("change", function (e) { setMode(e.target.value); });
@@ -1460,7 +1632,10 @@ window.MnemonicDrill = {
   setPack: setPack, validatePackData: validatePackData,
   importPackData: importPackData, deletePackById: deletePackById,
   packStore: packStore, BUILTIN_PACK: BUILTIN_PACK,
-  showView: showView, boardCells: boardCells, genNumber: genNumber,
+  showView: showView, toggleTray: toggleTray,
+  trayOpen: function () { return trayOpen; },
+  view: function () { return currentView; },
+  boardCells: boardCells, genNumber: genNumber,
   digitsOf: digitsOf, weightedPick: weightedPick,
   startBoard: startBoard, startCards: startCards, startNumbers: startNumbers,
   boardAttempt: boardAttempt, flipCard: flipCard, gradeNumbers: gradeNumbers,

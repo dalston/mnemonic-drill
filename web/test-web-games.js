@@ -156,6 +156,29 @@ function eq(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   // Old drill still initializes
   check("drill question exists", M.S.current !== null && M.S.current.peg !== undefined);
 
+  // Menu bar, Back button, Settings tray
+  M.showView("board");
+  check("back button shows inside a game", getEl("back-btn").hidden === false);
+  check("view name follows the game", getEl("view-name").textContent === "Peg Board");
+  check("board tray section shows in board view",
+    getEl("tray-board").hidden === false && getEl("tray-app").hidden === true);
+  check("tray starts closed", M.trayOpen() === false);
+  M.toggleTray();
+  check("grab-bar toggles the tray open",
+    M.trayOpen() === true && getEl("tray-wrap").classList.contains("open"));
+  M.toggleTray();
+  check("grab-bar toggles the tray closed",
+    M.trayOpen() === false && !getEl("tray-wrap").classList.contains("open"));
+  M.showView("menu");
+  check("back button hides on the main menu", getEl("back-btn").hidden === true);
+  check("app tray section shows on the main menu",
+    getEl("tray-app").hidden === false && getEl("tray-board").hidden === true);
+  check("switching views closes the tray", M.trayOpen() === false);
+
+  // Flipped memory cards stay white so dark words stay readable
+  check("flipped cards get a white background rule",
+    html.indexOf(".mem-card.face-up { background: #ffffff; color: #1f2937; }") !== -1);
+
   // No duplicate element ids in the built file (pack/sound controls moved once)
   ["id=\"pack\"", "id=\"sound-btn\"", "id=\"pack-file\"", "id=\"board-grid\"", "id=\"cards-grid\"", "id=\"num-stage\""].forEach((id) => {
     const n = html.split(id).length - 1;

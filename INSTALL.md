@@ -8,7 +8,7 @@ it works offline.
 This repo is private, so downloads and clones need you signed in to
 GitHub on that device (or git configured with your GitHub credentials).
 
-The current file is about 1.45 MB (1,455,818 bytes). If buttons do not
+The current file is about 1.46 MB (1,464,318 bytes). If buttons do not
 respond at all after opening it, check the file size first: a truncated
 download is the usual cause. Delete old copies before re-downloading,
 so you do not keep opening a stale or partial file.
