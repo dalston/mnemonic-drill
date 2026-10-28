@@ -25,6 +25,12 @@ Open `web/mnemonic-drill.html` in any modern browser.
     first: a truncated download is the usual cause. The current file is
     about 1.45 MB.
 
+## Install
+
+See [INSTALL.md](INSTALL.md) for Android, Linux (openSUSE Tumbleweed),
+Windows, iOS, and Chromebook. Linux and Windows installer scripts are
+included: `install.sh` and `Install.ps1`.
+
 ## Games
 
 - **Classic drill.** Six modes: Number to Picture, Picture to Number,
