@@ -179,6 +179,40 @@ function eq(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   check("flipped cards get a white background rule",
     html.indexOf(".mem-card.face-up { background: #ffffff; color: #1f2937; }") !== -1);
 
+  // Peg Reference (last Games menu item)
+  M.showView("reference");
+  check("reference view shows, back button shows",
+    getEl("view-reference").hidden === false && getEl("back-btn").hidden === false);
+  check("reference tray section shows",
+    getEl("tray-reference").hidden === false && getEl("tray-app").hidden === true);
+  M.renderReference();
+  check("reference shows all 26 peg cards",
+    getEl("ref-grid").innerHTML.split("ref-card").length - 1 === 26);
+  check("reference starts at Apple (0) and includes Fox (5)",
+    getEl("ref-grid").innerHTML.indexOf('data-peg="0"') !== -1 &&
+    getEl("ref-grid").innerHTML.indexOf("Fox") !== -1);
+  const dropStart = html.indexOf('id="games-drop"');
+  const dropRef = html.indexOf('data-game="reference"', dropStart);
+  const dropSection = html.slice(dropStart, html.indexOf("</div>", dropRef));
+  check("reference is the last Games menu item",
+    dropSection.split("data-game=").length - 1 === 6 &&
+    dropSection.trim().endsWith('data-game="reference">Peg Reference</button>'));
+  M.R.zoom = 1.5;
+  M.renderReference();
+  check("reference zoom changes card size and label",
+    getEl("ref-grid").style.gridTemplateColumns === "repeat(auto-fill, minmax(180px, 1fr))" &&
+    getEl("ref-zoom-val").textContent === "150%");
+
+  // Classic drill result overlays the question area
+  check("drill feedback sits inside the question wrapper, above Next",
+    html.indexOf('id="qa-wrap"') !== -1 &&
+    html.indexOf('id="qa-wrap"') < html.indexOf('id="feedback"') &&
+    html.indexOf('id="feedback"') < html.indexOf('id="next-btn"'));
+  check("drill feedback is positioned as an overlay",
+    html.indexOf("#feedback {") !== -1 &&
+    html.indexOf("position: absolute") !== -1 &&
+    html.indexOf("#feedback[hidden] { display: none; }") !== -1);
+
   // No duplicate element ids in the built file (pack/sound controls moved once)
   ["id=\"pack\"", "id=\"sound-btn\"", "id=\"pack-file\"", "id=\"board-grid\"", "id=\"cards-grid\"", "id=\"num-stage\""].forEach((id) => {
     const n = html.split(id).length - 1;

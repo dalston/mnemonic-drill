@@ -23,7 +23,7 @@ Open `web/mnemonic-drill.html` in any modern browser.
     the file (menu, then the star) or reopen it from Downloads.
   - If buttons do not respond at all, check the downloaded file size
     first: a truncated download is the usual cause. The current file is
-    about 1.46 MB.
+    about 1.47 MB.
 
 ## Install
 
@@ -39,13 +39,16 @@ opens the Settings tray: press it, or drag it down, to slide the tray
 open; drag it up (or press again) to close it. The tray shows settings
 for the game on screen; on the main menu it holds app-wide settings
 (peg pack selection and management). The look is a dark console in the
-style of the computer interfaces in Ender's Game.
+style of the computer interfaces in Ender's Game. The Games menu's last
+item opens Peg Reference.
 
 ## Games
 
 - **Classic drill.** Six modes: Number to Picture, Picture to Number,
   Letter to Picture, Number to Action, typed recall, and study cards.
-  Mastery is 3 correct in a row; weak items get extra focus.
+  Mastery is 3 correct in a row; weak items get extra focus. After
+  answering, the result overlays the question area, covering the other
+  options, with Next below it.
 - **Peg Board.** Place pegs 1 to 25 on a grid in number order, left to
   right, then top to bottom. Peg 0 is never placed: the board trains
   counting real objects, starting at 1. Squares are labeled with
@@ -59,6 +62,9 @@ style of the computer interfaces in Ender's Game.
 - **Number Memorizer.** Enter a number format (for example
   `###-###-####`), study it with a peg picture above each digit, then
   type it back from memory with a peg picture under each digit you type.
+- **Peg Reference.** Every peg in the active pack, in number order, in
+  the memory-card style. Tap a card to highlight it; tap again to clear
+  it. More than one card can stay highlighted. Zoom from Settings.
 
 A sound toggle and a peg-pack picker sit in the header on every screen.
 

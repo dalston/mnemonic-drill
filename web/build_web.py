@@ -349,6 +349,28 @@ TEMPLATE = r"""<!DOCTYPE html>
   }
   .tray-section .controls { margin-bottom: 0; }
   .tray-section .small-row:last-child { margin-bottom: 0; }
+  /* Peg Reference: memory-card style, zoomable grid. */
+  .ref-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); margin-bottom: 12px; }
+  .ref-card {
+    background: #ffffff; color: #1f2937; border: 2px solid var(--border);
+    border-radius: 12px; padding: 10px 8px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
+    transition: transform .15s, box-shadow .15s, border-color .15s;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  .ref-card img { width: 100%; aspect-ratio: 1; object-fit: contain; }
+  .ref-num { font-size: 1.6rem; font-weight: 800; }
+  .ref-meta { font-size: .9rem; color: #475569; }
+  .ref-card:hover, .ref-card:focus-visible { border-color: var(--accent); }
+  .ref-card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent), 0 0 18px rgba(53,224,255,.35); transform: scale(1.02); }
+  /* Classic drill: the result overlays the question area. */
+  .qa-wrap { position: relative; }
+  #feedback {
+    position: absolute; inset: 0; z-index: 5; margin: 0; padding: 12px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: var(--card); border: 2px solid var(--accent);
+  }
+  #feedback[hidden] { display: none; }
   .tray-note { color: var(--muted); font-size: .9rem; margin: 8px 0 0; }
   @media (max-width: 480px) {
     .view-name { display: none; }
@@ -373,6 +395,7 @@ TEMPLATE = r"""<!DOCTYPE html>
           <button data-game="board">Peg Board (spatial)</button>
           <button data-game="cards">Memory Cards</button>
           <button data-game="numbers">Number Memorizer</button>
+          <button data-game="reference">Peg Reference</button>
         </div>
       </div>
       <button class="bar-btn" id="sound-btn" aria-pressed="true">Sound: on</button>
@@ -464,6 +487,15 @@ TEMPLATE = r"""<!DOCTYPE html>
             <button class="toggle" id="num-new-btn">New set</button>
           </div>
         </div>
+        <div class="tray-section" id="tray-reference" hidden>
+          <div class="small-row">
+            <button class="toggle" id="ref-zoom-out">Zoom out</button>
+            <span class="menu-desc" id="ref-zoom-val" style="margin:0">100%</span>
+            <button class="toggle" id="ref-zoom-in">Zoom in</button>
+            <button class="toggle" id="ref-zoom-reset">Reset zoom</button>
+            <button class="toggle" id="ref-clear-btn">Clear highlights</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -494,14 +526,16 @@ TEMPLATE = r"""<!DOCTYPE html>
   <div class="bar"><i id="master-bar"></i></div>
 
   <div class="card" id="game-card">
-    <div class="prompt" id="prompt"></div>
-    <div class="choices" id="choices"></div>
-    <form class="recall-row" id="recall-form" hidden>
-      <input type="text" id="recall-input" autocomplete="off" autocapitalize="off"
-             placeholder="Type the picture's name" aria-label="Picture name">
-      <button type="submit">Check</button>
-    </form>
-    <div class="feedback" id="feedback" hidden></div>
+    <div class="qa-wrap" id="qa-wrap">
+      <div class="prompt" id="prompt"></div>
+      <div class="choices" id="choices"></div>
+      <form class="recall-row" id="recall-form" hidden>
+        <input type="text" id="recall-input" autocomplete="off" autocapitalize="off"
+               placeholder="Type the picture's name" aria-label="Picture name">
+        <button type="submit">Check</button>
+      </form>
+      <div class="feedback" id="feedback" hidden></div>
+    </div>
     <button class="bigbtn" id="next-btn" hidden>Next</button>
   </div>
 
@@ -553,6 +587,15 @@ TEMPLATE = r"""<!DOCTYPE html>
       <div id="num-stage"></div>
       <div class="feedback" id="num-feedback"></div>
       <p class="note" id="num-note"></p>
+    </div>
+  </div>
+
+  <div id="view-reference" hidden>
+    <div class="card">
+      <h2 style="margin-top:0">Peg Reference</h2>
+      <p class="menu-desc">Every peg in the active pack, in number order, in the memory-card style. Tap a card to highlight it; tap again to clear it. More than one card can stay highlighted. Zoom lives in Settings, on the menu bar.</p>
+      <div class="ref-grid" id="ref-grid"></div>
+      <p class="note" id="ref-note">Tap a card to highlight it.</p>
     </div>
   </div>
 
@@ -969,18 +1012,18 @@ function deletePackById(id) {
 var currentView = "menu";
 var trayOpen = false;
 var VIEW_NAMES = { menu: "Main Menu", drill: "Peg Drill", board: "Peg Board",
-  cards: "Memory Cards", numbers: "Number Memorizer" };
+  cards: "Memory Cards", numbers: "Number Memorizer", reference: "Reference" };
 var TRAY_TITLES = { menu: "App Settings", drill: "Peg Drill Settings",
   board: "Peg Board Settings", cards: "Memory Cards Settings",
-  numbers: "Number Memorizer Settings" };
+  numbers: "Number Memorizer Settings", reference: "Reference Settings" };
 function showView(v) {
   currentView = v;
-  ["menu", "drill", "board", "cards", "numbers"].forEach(function (k) {
+  ["menu", "drill", "board", "cards", "numbers", "reference"].forEach(function (k) {
     el("view-" + k).hidden = (k !== v);
   });
   el("view-name").textContent = VIEW_NAMES[v] || v;
   el("back-btn").hidden = (v === "menu");
-  ["app", "drill", "board", "cards", "numbers"].forEach(function (k) {
+  ["app", "drill", "board", "cards", "numbers", "reference"].forEach(function (k) {
     el("tray-" + k).hidden = ((v === "menu" ? "app" : v) !== k);
   });
   el("tray-title").textContent = TRAY_TITLES[v] || "Settings";
@@ -1442,6 +1485,43 @@ function gradeNumbers() {
   renderNumbers();
 }
 
+// --- Peg Reference ---
+var R = { zoom: 1, selected: {} };
+try {
+  var savedZoom = parseFloat(localStorage.getItem("mnemonic-drill-ref-zoom"));
+  if (savedZoom >= 0.5 && savedZoom <= 2) R.zoom = savedZoom;
+} catch (err) {}
+function refCardHTML(p) {
+  return '<button type="button" class="ref-card" data-peg="' + p[0] + '">'
+    + imgTag(p[0])
+    + '<span class="ref-num">' + p[0] + '</span>'
+    + '<span class="ref-meta">' + p[1] + " · " + p[2] + '</span>'
+    + '<span class="ref-meta">' + p[3] + '</span></button>';
+}
+function applyRefZoom() {
+  var size = Math.round(120 * R.zoom);
+  el("ref-grid").style.gridTemplateColumns = "repeat(auto-fill, minmax(" + size + "px, 1fr))";
+  el("ref-zoom-val").textContent = Math.round(R.zoom * 100) + "%";
+  try { localStorage.setItem("mnemonic-drill-ref-zoom", String(R.zoom)); } catch (err) {}
+}
+function updateRefNote() {
+  var n = Object.keys(R.selected).length;
+  el("ref-note").textContent = n
+    ? n + (n === 1 ? " card" : " cards") + " highlighted. Tap a highlighted card to clear it."
+    : "Tap a card to highlight it.";
+}
+function renderReference() {
+  var grid = el("ref-grid");
+  grid.innerHTML = pegs().slice().sort(function (a, b) { return a[0] - b[0]; })
+    .map(function (p) {
+      var html = refCardHTML(p);
+      if (R.selected[p[0]]) html = html.replace('class="ref-card"', 'class="ref-card selected"');
+      return html;
+    }).join("");
+  applyRefZoom();
+  updateRefNote();
+}
+
 // Wire the menu and the new games (script runs after the DOM above).
 document.querySelectorAll("[data-game]").forEach(function (b) {
   b.addEventListener("click", function () {
@@ -1450,9 +1530,27 @@ document.querySelectorAll("[data-game]").forEach(function (b) {
     if (g === "board") startBoard();
     else if (g === "cards") startCards();
     else if (g === "numbers") startNumbers();
+    else if (g === "reference") renderReference();
     else if (g === "drill") { if (S.mode === "study") nextStudy(); else newQuestion(); }
   });
 });
+el("ref-grid").addEventListener("click", function (e) {
+  var t = e.target, card = null;
+  try { card = t.closest ? t.closest(".ref-card") : null; } catch (err) { card = null; }
+  if (!card) return;
+  var n = parseInt(card.getAttribute("data-peg"), 10);
+  if (R.selected[n]) delete R.selected[n]; else R.selected[n] = true;
+  card.classList.toggle("selected", !!R.selected[n]);
+  updateRefNote();
+});
+el("ref-zoom-out").addEventListener("click", function () {
+  R.zoom = Math.max(0.5, Math.round((R.zoom - 0.25) * 4) / 4); applyRefZoom();
+});
+el("ref-zoom-in").addEventListener("click", function () {
+  R.zoom = Math.min(2, Math.round((R.zoom + 0.25) * 4) / 4); applyRefZoom();
+});
+el("ref-zoom-reset").addEventListener("click", function () { R.zoom = 1; applyRefZoom(); });
+el("ref-clear-btn").addEventListener("click", function () { R.selected = {}; renderReference(); });
 el("board-new-btn").addEventListener("click", startBoard);
 el("board-peek-btn").addEventListener("click", function () {
   B.peekUntil = Date.now() + 3000;
@@ -1639,7 +1737,8 @@ window.MnemonicDrill = {
   digitsOf: digitsOf, weightedPick: weightedPick,
   startBoard: startBoard, startCards: startCards, startNumbers: startNumbers,
   boardAttempt: boardAttempt, flipCard: flipCard, gradeNumbers: gradeNumbers,
-  B: B, C: C, N: N
+  renderReference: renderReference,
+  B: B, C: C, N: N, R: R
 };
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", init);
