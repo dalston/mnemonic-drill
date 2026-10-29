@@ -8,7 +8,7 @@ it works offline.
 This repo is private, so downloads and clones need you signed in to
 GitHub on that device (or git configured with your GitHub credentials).
 
-The current file is about 1.47 MB (1,469,277 bytes). If buttons do not
+The current file is about 1.49 MB (1,494,742 bytes). If buttons do not
 respond at all after opening it, check the file size first: a truncated
 download is the usual cause. Delete old copies before re-downloading,
 so you do not keep opening a stale or partial file.
@@ -129,7 +129,7 @@ the Linux instructions above work inside the Linux container, including
 - Cloned copy: `git pull` in the repo folder (or re-run `install.sh` /
   `Install.ps1`).
 - Downloaded copy: download `web/mnemonic-drill.html` again and replace
-  the old file. Check the size after downloading (about 1.45 MB).
+  the old file. Check the size after downloading (about 1.49 MB).
 
 ## Troubleshooting
 

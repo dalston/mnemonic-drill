@@ -11,16 +11,32 @@
     --accent: #35e0ff; --accent-soft: #0b2a3a; --good: #4ade80;
     --good-soft: #0d2f1d; --bad: #ff6b6b; --bad-soft: #3a1010;
     --border: #1e4a5f; --shadow: none; --amber: #ffb454;
+    --font-stack: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-scale: 1; --menu-scale: 1;
   }
+  html { font-size: calc(16px * var(--font-scale, 1)); background: var(--bg); }
   * { box-sizing: border-box; }
   body {
-    margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    margin: 0; font-family: var(--font-stack); font-size: .9375rem;
     background: var(--bg); color: var(--text);
     background-image:
+      radial-gradient(circle, rgba(53,224,255,.08) 1px, transparent 1.5px),
       linear-gradient(rgba(53,224,255,.05) 1px, transparent 1px),
       linear-gradient(90deg, rgba(53,224,255,.05) 1px, transparent 1px);
-    background-size: 28px 28px;
+    background-size: 28px 28px, 28px 28px, 28px 28px;
+    background-attachment: fixed;
     padding: max(12px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom));
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes fadeSlideIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+  main > div[id^="view-"] { animation: fadeIn .18s ease-out; }
+  button, .toggle, .bigbtn, .choice, .mem-card, .ref-card, .board-cell {
+    transition: background-color .15s ease-out, border-color .15s ease-out,
+      box-shadow .15s ease-out, transform .15s ease-out, opacity .15s ease-out;
+  }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
   }
   main { max-width: 560px; margin: 0 auto; }
   h1 { font-size: 1.5rem; margin: 4px 0 2px; }
@@ -51,7 +67,7 @@
     padding: 16px; box-shadow: var(--shadow); text-align: center; margin-bottom: 12px;
   }
   .prompt { font-size: 1.7rem; font-weight: 700; margin: 4px 0 12px; }
-  .prompt img { width: 280px; height: 280px; object-fit: contain; display: block; margin: 0 auto 8px; }
+  .prompt img { width: min(280px, 78vw); height: auto; aspect-ratio: 1; object-fit: contain; display: block; margin: 0 auto 8px; }
   .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .choice {
     min-height: 108px; border-radius: 14px; border: 2px solid var(--border);
@@ -65,7 +81,7 @@
   .choice.wrong { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); }
   .choice:disabled { opacity: 1; }
   .feedback { margin-top: 12px; font-size: 1.05rem; }
-  .feedback img { width: 180px; height: 180px; object-fit: contain; display: block; margin: 0 auto 6px; }
+  .feedback img { width: min(180px, 50vw); height: auto; aspect-ratio: 1; object-fit: contain; display: block; margin: 0 auto 6px; }
   .feedback .ok { color: var(--good); font-weight: 700; }
   .feedback .no { color: var(--bad); font-weight: 700; }
   .bigbtn {
@@ -87,7 +103,7 @@
   .study { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   .study .num { font-size: 4rem; font-weight: 800; }
   .study .letter { font-size: 2.6rem; font-weight: 700; color: var(--muted); }
-  .study img { width: 320px; height: 320px; object-fit: contain; display: block; margin: 0 auto 8px; }
+  .study img { width: min(320px, 84vw); height: auto; aspect-ratio: 1; object-fit: contain; display: block; margin: 0 auto 8px; }
   .note { color: var(--muted); font-size: .9rem; text-align: center; margin: 4px 0 12px; }
   .foot { color: var(--muted); font-size: .85rem; text-align: center; margin-top: 16px; line-height: 1.5; }
   .foot button { background: none; border: none; color: var(--muted); text-decoration: underline; font-size: .85rem; padding: 0; cursor: pointer; }
@@ -180,40 +196,45 @@
   .toggle, .bigbtn, .choice { border-radius: 0; }
   /* Command bar, Games menu, grab-bar, sliding Settings tray. */
   .topbar {
-    position: sticky; top: 0; z-index: 50;
-    background: linear-gradient(180deg, #0d2138, #071224);
+    position: sticky; top: 12px; z-index: 50;
+    width: 94%; margin: 12px auto 0;
+    background: linear-gradient(180deg, var(--card), var(--bg));
     border: 1px solid var(--border); border-top: 3px solid var(--accent);
+    border-radius: 14px;
     box-shadow: inset 0 0 24px rgba(53,224,255,.07);
     padding: 10px 10px 12px; margin-bottom: 0;
+    font-size: calc(15px * var(--menu-scale, 1));
   }
-  .topbar-row { display: flex; align-items: center; gap: 8px; }
+  .topbar-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
   .brand {
     font-family: Consolas, "Lucida Console", monospace; font-weight: 700;
-    letter-spacing: .12em; font-size: .95rem; white-space: nowrap; color: var(--text);
+    letter-spacing: .12em; font-size: .95em; white-space: nowrap; color: var(--text);
   }
   .brand span { color: var(--accent); }
   .view-name {
-    font-family: Consolas, "Lucida Console", monospace; font-size: .75rem;
+    font-family: Consolas, "Lucida Console", monospace; font-size: .75em;
     letter-spacing: .14em; text-transform: uppercase; color: var(--muted);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .topbar-spacer { flex: 1; }
   .bar-btn {
     min-height: 44px; padding: 0 12px; border: 1px solid var(--border);
-    background: #0d2138; color: var(--text); cursor: pointer;
-    font-family: Consolas, "Lucida Console", monospace; font-size: .85rem;
+    background: var(--card); color: var(--text); cursor: pointer;
+    font-family: Consolas, "Lucida Console", monospace; font-size: .85em;
     letter-spacing: .06em; text-transform: uppercase;
     clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
     touch-action: manipulation; -webkit-tap-highlight-color: transparent;
   }
   .bar-btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
-  #back-btn { width: 44px; padding: 0; font-size: 1.4rem; line-height: 1; }
+  .bar-btn.icon-btn { width: 44px; padding: 0; font-size: 1.25em; line-height: 1; text-transform: none; letter-spacing: 0; }
+  #back-btn { width: 44px; padding: 0; font-size: 1.4em; line-height: 1; }
   .games-wrap { position: relative; }
   .games-drop {
     position: absolute; right: 0; top: calc(100% + 6px); z-index: 60;
-    min-width: 230px; background: #0a1a2e; border: 1px solid var(--accent);
+    min-width: 230px; background: var(--card); border: 1px solid var(--accent);
     padding: 6px; display: flex; flex-direction: column; gap: 4px;
     box-shadow: 0 8px 24px rgba(0,0,0,.5);
+    animation: fadeSlideIn .18s ease-out;
   }
   .games-drop[hidden] { display: none; }
   .games-drop button {
@@ -226,22 +247,38 @@
   .grab-bar {
     display: flex; align-items: center; justify-content: center; gap: 8px;
     width: 200px; min-height: 30px; margin: 10px auto 0;
-    background: #0d2138; border: 1px solid var(--border); border-bottom: none;
+    background: var(--card); border: 1px solid var(--border); border-bottom: none;
     color: var(--muted); cursor: pointer;
-    font-family: Consolas, "Lucida Console", monospace; font-size: .75rem;
+    font-family: Consolas, "Lucida Console", monospace; font-size: .75em;
     letter-spacing: .18em; text-transform: uppercase;
     clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 100%, 0 100%);
     touch-action: none; -webkit-tap-highlight-color: transparent;
   }
   .grab-bar .grip { width: 28px; height: 8px; border-top: 2px solid currentColor; border-bottom: 2px solid currentColor; }
   .grab-bar[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
-  .tray-wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .35s ease; }
-  .tray-wrap.open { grid-template-rows: 1fr; }
+  .tray-wrap {
+    position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 70;
+    opacity: 0; transform: translateY(-6px); pointer-events: none;
+    transition: opacity .18s ease-out, transform .18s ease-out;
+  }
+  .tray-wrap.open { opacity: 1; transform: none; pointer-events: auto; }
   .tray-inner { overflow: hidden; min-height: 0; }
   .tray {
-    background: #081426; border: 1px solid var(--border); border-top: none;
+    background: var(--card); border: 1px solid var(--border);
     padding: 0 12px 12px; margin-bottom: 12px;
+    max-height: 70vh; overflow-y: auto;
   }
+  .tray-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+  .tray-tab {
+    min-height: 40px; padding: 0 14px; border: 1px solid var(--border);
+    background: transparent; color: var(--muted); cursor: pointer;
+    font-family: Consolas, "Lucida Console", monospace; font-size: .8rem;
+    letter-spacing: .12em; text-transform: uppercase;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  .tray-tab[aria-selected="true"] { color: var(--accent); border-color: var(--accent); font-weight: 700; }
+  .tray-panel[hidden] { display: none; }
+  .small-row input[type="range"] { width: 140px; accent-color: var(--accent); }
   .tray-title {
     font-family: Consolas, "Lucida Console", monospace; font-size: .8rem;
     letter-spacing: .16em; text-transform: uppercase; color: var(--accent);
@@ -270,12 +307,17 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     background: var(--card); border: 2px solid var(--accent);
   }
+  #feedback { animation: fadeIn .18s ease-out; }
   #feedback[hidden] { display: none; }
+  #next-btn[hidden] { display: block; visibility: hidden; }
   .tray-note { color: var(--muted); font-size: .9rem; margin: 8px 0 0; }
   @media (max-width: 480px) {
     .view-name { display: none; }
-    .brand { font-size: .8rem; }
-    .bar-btn { padding: 0 8px; font-size: .8rem; }
+    .brand { font-size: .8em; }
+    .bar-btn { padding: 0 8px; font-size: .8em; }
+    .prompt { font-size: 1.25rem; }
+    .card { padding: 12px; }
+    .choices { gap: 8px; }
   }
 </style>
 </head>
@@ -298,107 +340,169 @@
           <button data-game="reference">Peg Reference</button>
         </div>
       </div>
-      <button class="bar-btn" id="sound-btn" aria-pressed="true">Sound: on</button>
+      <button class="bar-btn icon-btn" id="music-btn" aria-label="Toggle soundtrack" aria-pressed="false" title="Soundtrack">&#127925;</button>
+      <button class="bar-btn icon-btn" id="sound-btn" aria-label="Toggle sound" aria-pressed="true" title="Sound">&#128266;</button>
+      <button class="bar-btn icon-btn" id="fullscreen-btn" aria-label="Toggle fullscreen" aria-pressed="false" title="Fullscreen">&#9974;</button>
     </div>
     <button class="grab-bar" id="grab-bar" aria-expanded="false" aria-controls="tray" title="Settings">
       <span class="grip"></span><span>Settings</span><span id="grab-chev">&#9662;</span>
     </button>
-  </header>
-  <div class="tray-wrap" id="tray-wrap">
-    <div class="tray-inner">
-      <div class="tray" id="tray">
-        <div class="tray-title" id="tray-title">App Settings</div>
-        <div class="tray-section" id="tray-app">
-          <div class="controls">
-            <select id="pack" aria-label="Peg pack"><option value="builtin">Refined (0–25)</option></select>
-            <button class="toggle" id="pack-import-btn">Import pack</button>
-            <button class="toggle" id="pack-export-btn">Export pack</button>
-            <button class="toggle" id="pack-delete-btn">Delete pack</button>
-            <input type="file" id="pack-file" accept=".json,application/json" hidden>
+    <div class="tray-wrap" id="tray-wrap">
+      <div class="tray-inner">
+        <div class="tray" id="tray">
+          <div class="tray-title" id="tray-title">App Settings</div>
+          <div class="tray-section" id="tray-app">
+            <div class="tray-tabs" role="tablist" aria-label="App settings">
+              <button class="tray-tab" data-tab="general" aria-selected="true">General</button>
+              <button class="tray-tab" data-tab="font">Font</button>
+              <button class="tray-tab" data-tab="theme">Theme</button>
+              <button class="tray-tab" data-tab="music">Music</button>
+            </div>
+            <div class="tray-panel" id="tray-tab-general">
+              <div class="controls">
+                <select id="pack" aria-label="Peg pack"><option value="builtin">Refined (0–25)</option></select>
+                <button class="toggle" id="pack-import-btn">Import pack</button>
+                <button class="toggle" id="pack-export-btn">Export pack</button>
+                <button class="toggle" id="pack-delete-btn">Delete pack</button>
+                <input type="file" id="pack-file" accept=".json,application/json" hidden>
+              </div>
+              <p class="tray-note">Pack changes apply to every game.</p>
+            </div>
+            <div class="tray-panel" id="tray-tab-font" hidden>
+              <div class="small-row">
+                <label>Font type
+                  <select id="font-type" aria-label="Font type">
+                    <option value="default">System default</option>
+                    <option value="mono">Monospace</option>
+                    <option value="serif">Serif</option>
+                    <option value="verdana">Verdana</option>
+                  </select>
+                </label>
+                <label>Font size
+                  <input type="range" id="font-size" min="80" max="130" step="5" value="100" aria-label="Font size percent">
+                  <span id="font-size-val">100%</span>
+                </label>
+                <label>Menu size
+                  <input type="range" id="menu-size" min="80" max="130" step="5" value="100" aria-label="Menu size percent">
+                  <span id="menu-size-val">100%</span>
+                </label>
+              </div>
+              <p class="tray-note">Font size scales the app text; menu size scales the menu bar. Both save in this browser.</p>
+            </div>
+            <div class="tray-panel" id="tray-tab-theme" hidden>
+              <div class="small-row">
+                <label>Theme
+                  <select id="theme-select" aria-label="Theme">
+                    <option value="console">Console</option>
+                    <option value="light">Light</option>
+                  </select>
+                </label>
+                <button class="toggle" id="theme-import-btn">Import theme</button>
+                <button class="toggle" id="theme-export-btn">Export theme</button>
+                <button class="toggle" id="theme-delete-btn">Delete theme</button>
+                <input type="file" id="theme-file" accept=".json,application/json" hidden>
+              </div>
+              <p class="tray-note" id="theme-note">Themes are JSON: an id, a name, and colors for background, card, text, muted, accent, good, bad, border, and amber. Imported themes save in this browser.</p>
+            </div>
+            <div class="tray-panel" id="tray-tab-music" hidden>
+              <div class="small-row">
+                <button class="toggle" data-soundtrack="smooth" aria-pressed="true">Smooth</button>
+                <button class="toggle" data-soundtrack="intense" aria-pressed="false">Intense</button>
+                <button class="toggle" data-soundtrack="arcade" aria-pressed="false">Classic arcade</button>
+                <button class="toggle" data-soundtrack="suspense" aria-pressed="false">Suspense</button>
+                <button class="toggle" data-soundtrack="classical" aria-pressed="false">Classical</button>
+              </div>
+              <div class="small-row">
+                <label>Stream URL <input type="text" id="music-url" placeholder="https://example.com/audio.mp3" aria-label="Audio stream URL"></label>
+                <button class="toggle" id="music-url-btn">Play URL</button>
+                <label>Local file <input type="file" id="music-file" accept="audio/*" aria-label="Local audio file"></label>
+              </div>
+              <p class="tray-note">Use the music button on the menu bar to play or stop. Built-in soundtracks are synthesized in the browser. URL and file playback use MP3, WAV, or OGG; MIDI files are not playable that way.</p>
+              <audio id="music-audio" loop></audio>
+            </div>
           </div>
-          <p class="tray-note">Pack changes apply to every game.</p>
-        </div>
-        <div class="tray-section" id="tray-drill" hidden>
-          <div class="controls">
-            <select id="mode" aria-label="Drill mode">
-              <option value="num-pic">Number &rarr; Picture</option>
-              <option value="pic-num">Picture &rarr; Number</option>
-              <option value="letter-pic">Letter &rarr; Picture</option>
-              <option value="num-action">Number &rarr; Action</option>
-              <option value="recall">Type the picture</option>
-              <option value="study">Study cards</option>
-            </select>
-            <button class="toggle" id="weak-btn" aria-pressed="false">Weak only</button>
-          </div>
-          <p class="note" id="pool-note" hidden>All pegs mastered &mdash; showing everything.</p>
-        </div>
-        <div class="tray-section" id="tray-board" hidden>
-          <div class="small-row">
-            <label>Shape
-              <select id="board-shape">
-                <option value="rectangle">Rectangle</option>
-                <option value="triangle">Triangle</option>
-                <option value="circle">Circle</option>
+          <div class="tray-section" id="tray-drill" hidden>
+            <div class="controls">
+              <select id="mode" aria-label="Drill mode">
+                <option value="num-pic">Number &rarr; Picture</option>
+                <option value="pic-num">Picture &rarr; Number</option>
+                <option value="letter-pic">Letter &rarr; Picture</option>
+                <option value="num-action">Number &rarr; Action</option>
+                <option value="recall">Type the picture</option>
+                <option value="study">Study cards</option>
               </select>
-            </label>
-            <label>Width <input type="number" id="board-w" value="5" min="1" max="8"></label>
-            <label>Height <input type="number" id="board-h" value="4" min="1" max="8"></label>
+              <button class="toggle" id="weak-btn" aria-pressed="false">Weak only</button>
+            </div>
+            <p class="note" id="pool-note" hidden>All pegs mastered &mdash; showing everything.</p>
           </div>
-          <div class="small-row">
-            <label>Play
-              <select id="board-mode">
-                <option value="place">Place it (drag or tap)</option>
-                <option value="hide">Hidden pegs</option>
-              </select>
-            </label>
-            <label>Prompt
-              <select id="board-prompt">
-                <option value="random">Random</option>
-                <option value="picture">Picture</option>
-                <option value="number">Number</option>
-                <option value="name">Name</option>
-                <option value="action">Action</option>
-              </select>
-            </label>
+          <div class="tray-section" id="tray-board" hidden>
+            <div class="small-row">
+              <label>Shape
+                <select id="board-shape">
+                  <option value="rectangle">Rectangle</option>
+                  <option value="triangle">Triangle</option>
+                  <option value="circle">Circle</option>
+                </select>
+              </label>
+              <label>Width <input type="number" id="board-w" value="5" min="1" max="8"></label>
+              <label>Height <input type="number" id="board-h" value="4" min="1" max="8"></label>
+            </div>
+            <div class="small-row">
+              <label>Play
+                <select id="board-mode">
+                  <option value="place">Place it (drag or tap)</option>
+                  <option value="hide">Hidden pegs</option>
+                </select>
+              </label>
+              <label>Prompt
+                <select id="board-prompt">
+                  <option value="random">Random</option>
+                  <option value="picture">Picture</option>
+                  <option value="number">Number</option>
+                  <option value="name">Name</option>
+                  <option value="action">Action</option>
+                </select>
+              </label>
+            </div>
+            <div class="small-row">
+              <button class="toggle" id="board-new-btn">New board</button>
+              <button class="toggle" id="board-peek-btn">Peek layout (3s)</button>
+              <span id="board-score" class="menu-desc" style="margin:0"></span>
+            </div>
           </div>
-          <div class="small-row">
-            <button class="toggle" id="board-new-btn">New board</button>
-            <button class="toggle" id="board-peek-btn">Peek layout (3s)</button>
-            <span id="board-score" class="menu-desc" style="margin:0"></span>
+          <div class="tray-section" id="tray-cards" hidden>
+            <div class="small-row">
+              <label>Rows <input type="number" id="cards-rows" value="4" min="1" max="6"></label>
+              <label>Columns <input type="number" id="cards-cols" value="4" min="2" max="6"></label>
+              <button class="toggle" id="cards-new-btn">New game</button>
+              <span id="cards-score" class="menu-desc" style="margin:0"></span>
+            </div>
           </div>
-        </div>
-        <div class="tray-section" id="tray-cards" hidden>
-          <div class="small-row">
-            <label>Rows <input type="number" id="cards-rows" value="4" min="1" max="6"></label>
-            <label>Columns <input type="number" id="cards-cols" value="4" min="2" max="6"></label>
-            <button class="toggle" id="cards-new-btn">New game</button>
-            <span id="cards-score" class="menu-desc" style="margin:0"></span>
+          <div class="tray-section" id="tray-numbers" hidden>
+            <div class="small-row">
+              <label>Format <input type="text" id="num-format" value="###-###-####" placeholder="###-###-####"></label>
+              <label>Max numbers <input type="number" id="num-max" value="5" min="1" max="20"></label>
+              <label>Wins to unlock <input type="number" id="num-need" value="3" min="1" max="10"></label>
+            </div>
+            <div class="small-row">
+              <label><input type="checkbox" id="num-above" checked> Peg pictures above</label>
+              <label><input type="checkbox" id="num-below" checked> Peg pictures below guesses</label>
+              <button class="toggle" id="num-new-btn">New set</button>
+            </div>
           </div>
-        </div>
-        <div class="tray-section" id="tray-numbers" hidden>
-          <div class="small-row">
-            <label>Format <input type="text" id="num-format" value="###-###-####" placeholder="###-###-####"></label>
-            <label>Max numbers <input type="number" id="num-max" value="5" min="1" max="20"></label>
-            <label>Wins to unlock <input type="number" id="num-need" value="3" min="1" max="10"></label>
-          </div>
-          <div class="small-row">
-            <label><input type="checkbox" id="num-above" checked> Peg pictures above</label>
-            <label><input type="checkbox" id="num-below" checked> Peg pictures below guesses</label>
-            <button class="toggle" id="num-new-btn">New set</button>
-          </div>
-        </div>
-        <div class="tray-section" id="tray-reference" hidden>
-          <div class="small-row">
-            <button class="toggle" id="ref-zoom-out">Zoom out</button>
-            <span class="menu-desc" id="ref-zoom-val" style="margin:0">100%</span>
-            <button class="toggle" id="ref-zoom-in">Zoom in</button>
-            <button class="toggle" id="ref-zoom-reset">Reset zoom</button>
-            <button class="toggle" id="ref-clear-btn">Clear highlights</button>
+          <div class="tray-section" id="tray-reference" hidden>
+            <div class="small-row">
+              <button class="toggle" id="ref-zoom-out">Zoom out</button>
+              <span class="menu-desc" id="ref-zoom-val" style="margin:0">100%</span>
+              <button class="toggle" id="ref-zoom-in">Zoom in</button>
+              <button class="toggle" id="ref-zoom-reset">Reset zoom</button>
+              <button class="toggle" id="ref-clear-btn">Clear highlights</button>
+            </div>
           </div>
         </div>
       </div>
     </div>
-  </div>
+  </header>
 
   <div id="view-menu">
     <div class="card">
@@ -412,6 +516,7 @@
       <p class="menu-desc">Classic concentration: flip two cards. Two cards match when they show different attributes of the same peg.</p>
       <button class="bigbtn menu-btn secondary" data-game="numbers">Number Memorizer</button>
       <p class="menu-desc">Memorize phone-style numbers with peg pictures above and below each digit.</p>
+      <p class="note">Keyboard: 0 menu, 1&ndash;5 games, T settings, S sound, U music, F fullscreen, N new or next, Esc back. In the drill, 1&ndash;4 answer and Space or Enter moves on.</p>
     </div>
   </div>
 
@@ -1038,8 +1143,13 @@ function startBoard() {
   updateBoardScore();
 }
 function nextBoardPrompt() {
-  if (!B.remaining.length) { B.current = null; renderBoardPrompt(); return; }
-  B.current = B.remaining[Math.floor(Math.random() * B.remaining.length)];
+  // Prompts come only from pegs that have a square on this board:
+  // B.pegs is sliced to B.cells.length at board start, and this filter
+  // keeps that promise even if state ever desyncs, so a prompt can
+  // never ask for a peg with nowhere to go.
+  var pool = B.remaining.filter(function (p) { return boardCellIndexForPeg(p) >= 0; });
+  if (!pool.length) { B.current = null; renderBoardPrompt(); return; }
+  B.current = pool[Math.floor(Math.random() * pool.length)];
   B.armed = false;
   renderBoardPrompt();
 }
@@ -1504,6 +1614,20 @@ document.addEventListener("click", function (e) {
 })();
 
 function init() {
+  // The controls below live inside init, so the top-level public
+  // object cannot name them; attach them here instead (init always
+  // runs after that object exists, and function declarations hoist).
+  window.MnemonicDrill.toggleSound = toggleSound;
+  window.MnemonicDrill.toggleMusic = toggleMusic;
+  window.MnemonicDrill.toggleFullscreen = toggleFullscreen;
+  window.MnemonicDrill.handleKey = handleKey;
+  window.MnemonicDrill.applyTheme = applyTheme;
+  window.MnemonicDrill.themeId = themeId;
+  window.MnemonicDrill.applyFontPrefs = applyFontPrefs;
+  window.MnemonicDrill.fontPrefs = fontPrefs;
+  window.MnemonicDrill.setSoundtrack = setSoundtrack;
+  window.MnemonicDrill.musicPlaying = function () { return MUS.playing; };
+  window.MnemonicDrill.musicSource = function () { return MUS.source; };
   el("mode").addEventListener("change", function (e) { setMode(e.target.value); });
   el("weak-btn").addEventListener("click", function () {
     S.weakOnly = !S.weakOnly;
@@ -1511,12 +1635,362 @@ function init() {
     el("weak-btn").textContent = S.weakOnly ? "Weak only: on" : "Weak only";
     save(); updateStats(); newQuestion();
   });
-  el("sound-btn").addEventListener("click", function () {
-    S.soundOn = !S.soundOn;
+  function syncSoundBtn() {
     el("sound-btn").setAttribute("aria-pressed", S.soundOn ? "true" : "false");
-    el("sound-btn").textContent = S.soundOn ? "Sound: on" : "Sound: off";
-    save();
+    el("sound-btn").textContent = S.soundOn ? "\uD83D\uDD0A" : "\uD83D\uDD07";
+  }
+  function toggleSound() { S.soundOn = !S.soundOn; syncSoundBtn(); save(); }
+  el("sound-btn").addEventListener("click", toggleSound);
+
+  // --- Fullscreen icon button (right of Sound) ---
+  function syncFullscreenBtn() {
+    el("fullscreen-btn").setAttribute("aria-pressed",
+      document.fullscreenElement ? "true" : "false");
+  }
+  function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) {
+        if (document.exitFullscreen) document.exitFullscreen();
+      } else if (document.documentElement && document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen();
+      }
+    } catch (err) {}
+    syncFullscreenBtn();
+  }
+  document.addEventListener("fullscreenchange", syncFullscreenBtn);
+  el("fullscreen-btn").addEventListener("click", toggleFullscreen);
+
+  // --- Soundtracks, synthesized in the browser (WebAudio) ---
+  // Short, original step loops, one per mood, kept quiet under the
+  // peg sounds. The music button (left of Sound) plays or stops the
+  // selected soundtrack; URL and file playback use the audio element.
+  var MUS = { ctx: null, master: null, timer: null, step: 0, drone: null,
+    source: "smooth", playing: false };
+  function midiFreq(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+  function musicCtx() {
+    if (!MUS.ctx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      MUS.ctx = new AC();
+      MUS.master = MUS.ctx.createGain();
+      MUS.master.gain.value = 0.8;
+      MUS.master.connect(MUS.ctx.destination);
+    }
+    if (MUS.ctx.state === "suspended") MUS.ctx.resume();
+    return MUS.ctx;
+  }
+  function musicNote(midi, dur, type, vol) {
+    var ctx = MUS.ctx; if (!ctx) return;
+    var osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = type; osc.frequency.value = midiFreq(midi);
+    var t = ctx.currentTime;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(g); g.connect(MUS.master);
+    osc.start(t); osc.stop(t + dur + 0.05);
+  }
+  var MUSIC_STEPS = {
+    smooth: { ms: 500, len: 8, play: function (s) {
+      var chords = [[60, 64, 67, 71], [57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 67]];
+      if (s % 2 === 0) chords[Math.floor(s / 2) % 4].forEach(function (m) { musicNote(m, 1.8, "sine", 0.05); });
+    } },
+    intense: { ms: 170, len: 8, play: function (s) {
+      var bass = [45, 0, 45, 0, 48, 0, 45, 0];
+      if (bass[s]) musicNote(bass[s], 0.16, "square", 0.05);
+      if (s % 4 === 0) musicNote(69, 0.12, "square", 0.03);
+    } },
+    arcade: { ms: 180, len: 16, play: function (s) {
+      var mel = [72, 76, 79, 76, 69, 72, 76, 72, 65, 69, 72, 69, 67, 71, 74, 71];
+      var bass = [48, 45, 41, 43];
+      musicNote(mel[s], 0.16, "square", 0.045);
+      if (s % 4 === 0) musicNote(bass[Math.floor(s / 4)], 0.5, "triangle", 0.05);
+    } },
+    suspense: { ms: 600, len: 8, play: function (s) {
+      if (s === 0) { musicNote(70, 0.5, "sine", 0.04); musicNote(71, 0.5, "sine", 0.04); }
+    } },
+    classical: { ms: 300, len: 24, play: function (s) {
+      var chords = [[60, 64, 67], [59, 62, 65], [57, 60, 64], [59, 62, 64],
+                    [53, 57, 60], [60, 64, 67], [53, 57, 60], [59, 62, 65]];
+      var chord = chords[Math.floor(s / 3) % 8];
+      musicNote(chord[s % 3], 0.28, "triangle", 0.06);
+    } }
+  };
+  function musicTick() {
+    var track = MUSIC_STEPS[MUS.source];
+    if (!track) return;
+    track.play(MUS.step % track.len);
+    MUS.step++;
+  }
+  function syncMusicBtn() {
+    el("music-btn").setAttribute("aria-pressed", MUS.playing ? "true" : "false");
+    el("music-btn").textContent = MUS.playing ? "\uD83C\uDFB6" : "\uD83C\uDFB5";
+  }
+  function syncMoodButtons() {
+    var btns = document.querySelectorAll("[data-soundtrack]");
+    for (var i = 0; i < btns.length; i++)
+      btns[i].setAttribute("aria-pressed",
+        btns[i].getAttribute("data-soundtrack") === MUS.source ? "true" : "false");
+  }
+  function stopMusicPlayback(updateBtn) {
+    if (MUS.timer) { clearInterval(MUS.timer); MUS.timer = null; }
+    if (MUS.drone) { try { MUS.drone.stop(); } catch (e) {} MUS.drone = null; }
+    var audio = el("music-audio");
+    if (audio && audio.pause) { try { audio.pause(); } catch (e) {} }
+    MUS.playing = false;
+    if (updateBtn !== false) syncMusicBtn();
+  }
+  function startSynth() {
+    var ctx = musicCtx(); if (!ctx) return;
+    stopMusicPlayback(false);
+    MUS.step = 0;
+    if (MUS.source === "suspense") {
+      var osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = "sine"; osc.frequency.value = midiFreq(33);
+      g.gain.value = 0.05;
+      osc.connect(g); g.connect(MUS.master);
+      osc.start(); MUS.drone = osc;
+    }
+    var track = MUSIC_STEPS[MUS.source];
+    if (track) MUS.timer = setInterval(musicTick, track.ms);
+    MUS.playing = true; syncMusicBtn();
+  }
+  function saveMusicPrefs() {
+    try {
+      localStorage.setItem("mnemonic-drill-music", JSON.stringify(
+        { source: MUS.source, url: el("music-url").value || "" }));
+    } catch (e) {}
+  }
+  function loadMusicPrefs() {
+    try {
+      var d = JSON.parse(localStorage.getItem("mnemonic-drill-music") || "null");
+      if (!d) return;
+      if (MUSIC_STEPS[d.source] || d.source === "url" || d.source === "file") MUS.source = d.source;
+      if (d.url) { el("music-url").value = d.url; el("music-audio").src = d.url; }
+    } catch (e) {}
+    syncMoodButtons();
+  }
+  function setSoundtrack(id) {
+    if (!MUSIC_STEPS[id]) return;
+    MUS.source = id; saveMusicPrefs(); syncMoodButtons();
+    if (MUS.playing) startSynth();
+  }
+  function toggleMusic() {
+    if (MUS.playing) { stopMusicPlayback(true); return; }
+    if (MUS.source === "url" || MUS.source === "file") {
+      var audio = el("music-audio");
+      if (audio && audio.src) {
+        try { audio.play(); } catch (e) {}
+        MUS.playing = true; syncMusicBtn();
+      }
+    } else {
+      startSynth();
+    }
+  }
+  el("music-btn").addEventListener("click", toggleMusic);
+  (function () {
+    var btns = document.querySelectorAll("[data-soundtrack]");
+    for (var i = 0; i < btns.length; i++)
+      btns[i].addEventListener("click", (function (b) {
+        return function () { setSoundtrack(b.getAttribute("data-soundtrack")); };
+      })(btns[i]));
+  })();
+  el("music-url-btn").addEventListener("click", function () {
+    var url = el("music-url").value;
+    if (!url) return;
+    var audio = el("music-audio");
+    stopMusicPlayback(false);
+    audio.src = url;
+    MUS.source = "url"; saveMusicPrefs(); syncMoodButtons();
+    try { audio.play(); } catch (e) {}
+    MUS.playing = true; syncMusicBtn();
   });
+  el("music-file").addEventListener("change", function (e) {
+    var file = e.target.files && e.target.files[0];
+    if (!file) return;
+    var audio = el("music-audio");
+    stopMusicPlayback(false);
+    try { audio.src = URL.createObjectURL(file); } catch (err) { return; }
+    MUS.source = "file"; saveMusicPrefs(); syncMoodButtons();
+    try { audio.play(); } catch (e) {}
+    MUS.playing = true; syncMusicBtn();
+  });
+  el("music-audio").addEventListener("error", function () {
+    MUS.playing = false; syncMusicBtn();
+  });
+
+  // --- Themes: built-in palettes plus imported JSON themes ---
+  // A theme sets the CSS variables the whole app reads, so the dock,
+  // tray, games, and background all follow it.
+  var BUILTIN_THEMES = { console: true, light: true };
+  var THEMES = {
+    console: { name: "Console", colors: {
+      "--bg": "#04070d", "--card": "#0a1626", "--text": "#d7f6ff",
+      "--muted": "#7fb3c8", "--accent": "#35e0ff", "--accent-soft": "#0b2a3a",
+      "--good": "#4ade80", "--good-soft": "#0d2f1d", "--bad": "#ff6b6b",
+      "--bad-soft": "#3a1010", "--border": "#1e4a5f", "--amber": "#ffb454" } },
+    light: { name: "Light", colors: {
+      "--bg": "#eef4f8", "--card": "#ffffff", "--text": "#1f2937",
+      "--muted": "#5a6c7d", "--accent": "#0e7490", "--accent-soft": "#e0f2f7",
+      "--good": "#15803d", "--good-soft": "#dcfce7", "--bad": "#dc2626",
+      "--bad-soft": "#fee2e2", "--border": "#cbd5e1", "--amber": "#b45309" } }
+  };
+  var activeThemeId = "console";
+  function themeId() { return activeThemeId; }
+  function customThemes() {
+    try {
+      var raw = localStorage.getItem("mnemonic-drill-themes");
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) { return {}; }
+  }
+  function saveCustomThemes(map) {
+    try { localStorage.setItem("mnemonic-drill-themes", JSON.stringify(map)); } catch (e) {}
+  }
+  function loadCustomThemes() {
+    var map = customThemes();
+    Object.keys(map).forEach(function (id) {
+      if (!THEMES[id]) {
+        THEMES[id] = map[id];
+        var opt = document.createElement("option");
+        opt.value = id; opt.textContent = map[id].name;
+        el("theme-select").appendChild(opt);
+      }
+    });
+  }
+  function applyTheme(id) {
+    var t = THEMES[id];
+    if (!t) return;
+    activeThemeId = id;
+    var root = document.documentElement;
+    if (root && root.style) {
+      Object.keys(t.colors).forEach(function (k) { root.style.setProperty(k, t.colors[k]); });
+    }
+    try { localStorage.setItem("mnemonic-drill-theme", id); } catch (e) {}
+    el("theme-select").value = id;
+    el("theme-delete-btn").disabled = !!BUILTIN_THEMES[id];
+  }
+  el("theme-select").addEventListener("change", function (e) { applyTheme(e.target.value); });
+  el("theme-import-btn").addEventListener("click", function () { el("theme-file").click(); });
+  el("theme-file").addEventListener("change", function (e) {
+    var file = e.target.files && e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var d = JSON.parse(reader.result);
+        if (d.format !== "mnemonic-drill-theme" || d.version !== 1
+            || typeof d.id !== "string" || !/^[a-z0-9][a-z0-9_-]*$/.test(d.id)
+            || typeof d.name !== "string" || !d.colors || typeof d.colors !== "object")
+          throw new Error("bad theme");
+        var base = THEMES.console.colors, colors = {};
+        Object.keys(base).forEach(function (k) { colors[k] = d.colors[k] || base[k]; });
+        var map = customThemes();
+        map[d.id] = { name: d.name, colors: colors };
+        saveCustomThemes(map);
+        if (!THEMES[d.id]) {
+          var opt = document.createElement("option");
+          opt.value = d.id; opt.textContent = d.name;
+          el("theme-select").appendChild(opt);
+        }
+        THEMES[d.id] = map[d.id];
+        applyTheme(d.id);
+        el("theme-note").textContent = "Imported theme: " + d.name + ".";
+      } catch (err) {
+        el("theme-note").textContent = "That file is not a valid drill theme.";
+      }
+    };
+    reader.readAsText(file);
+  });
+  el("theme-export-btn").addEventListener("click", function () {
+    var t = THEMES[activeThemeId];
+    if (!t) return;
+    var data = { format: "mnemonic-drill-theme", version: 1, id: activeThemeId,
+      name: t.name, colors: t.colors };
+    try {
+      var blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "mnemonic-drill-theme-" + activeThemeId + ".json";
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      el("theme-note").textContent = "Exported theme: " + t.name + ".";
+    } catch (err) {
+      el("theme-note").textContent = "Export is not available in this browser.";
+    }
+  });
+  el("theme-delete-btn").addEventListener("click", function () {
+    if (BUILTIN_THEMES[activeThemeId]) return;
+    var map = customThemes();
+    delete map[activeThemeId];
+    saveCustomThemes(map);
+    delete THEMES[activeThemeId];
+    var sel = el("theme-select");
+    if (sel.options) {
+      for (var i = 0; i < sel.options.length; i++)
+        if (sel.options[i].value === activeThemeId) { sel.remove(i); break; }
+    }
+    applyTheme("console");
+    el("theme-note").textContent = "Theme deleted; back to Console.";
+  });
+
+  // --- Font type and size percentages ---
+  var FONT_STACKS = {
+    "default": "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+    "mono": "Consolas, 'Courier New', monospace",
+    "serif": "Georgia, 'Times New Roman', serif",
+    "verdana": "Verdana, Geneva, sans-serif"
+  };
+  var FONT_PREFS = { type: "default", size: 100, menu: 100 };
+  function fontPrefs() { return FONT_PREFS; }
+  function applyFontPrefs(type, size, menu) {
+    if (FONT_STACKS[type]) FONT_PREFS.type = type;
+    FONT_PREFS.size = Math.max(80, Math.min(130, parseInt(size, 10) || 100));
+    FONT_PREFS.menu = Math.max(80, Math.min(130, parseInt(menu, 10) || 100));
+    var root = document.documentElement;
+    if (root && root.style) {
+      root.style.setProperty("--font-stack", FONT_STACKS[FONT_PREFS.type]);
+      root.style.setProperty("--font-scale", String(FONT_PREFS.size / 100));
+      root.style.setProperty("--menu-scale", String(FONT_PREFS.menu / 100));
+    }
+    el("font-type").value = FONT_PREFS.type;
+    el("font-size").value = String(FONT_PREFS.size);
+    el("menu-size").value = String(FONT_PREFS.menu);
+    el("font-size-val").textContent = FONT_PREFS.size + "%";
+    el("menu-size-val").textContent = FONT_PREFS.menu + "%";
+    try { localStorage.setItem("mnemonic-drill-font", JSON.stringify(FONT_PREFS)); } catch (e) {}
+  }
+  function loadFontPrefs() {
+    try {
+      var d = JSON.parse(localStorage.getItem("mnemonic-drill-font") || "null");
+      if (d) applyFontPrefs(d.type, d.size, d.menu);
+    } catch (e) {}
+  }
+  el("font-type").addEventListener("change", function (e) {
+    applyFontPrefs(e.target.value, FONT_PREFS.size, FONT_PREFS.menu);
+  });
+  el("font-size").addEventListener("input", function (e) {
+    applyFontPrefs(FONT_PREFS.type, e.target.value, FONT_PREFS.menu);
+  });
+  el("menu-size").addEventListener("input", function (e) {
+    applyFontPrefs(FONT_PREFS.type, FONT_PREFS.size, e.target.value);
+  });
+
+  // --- Main-menu Settings tabs: General, Font, Theme, Music ---
+  function showTrayTab(name) {
+    var tabs = document.querySelectorAll(".tray-tab");
+    for (var i = 0; i < tabs.length; i++)
+      tabs[i].setAttribute("aria-selected",
+        tabs[i].getAttribute("data-tab") === name ? "true" : "false");
+    ["general", "font", "theme", "music"].forEach(function (n) {
+      el("tray-tab-" + n).hidden = (n !== name);
+    });
+  }
+  (function () {
+    var tabs = document.querySelectorAll(".tray-tab");
+    for (var i = 0; i < tabs.length; i++)
+      tabs[i].addEventListener("click", (function (t) {
+        return function () { showTrayTab(t.getAttribute("data-tab")); };
+      })(tabs[i]));
+  })();
   el("next-btn").addEventListener("click", nextQuestion);
   el("recall-form").addEventListener("submit", function (e) {
     e.preventDefault();
@@ -1536,23 +2010,67 @@ function init() {
     updateStats();
     if (S.mode === "study") nextStudy(); else newQuestion();
   });
-  document.addEventListener("keydown", function (e) {
-    if (currentView !== "drill") return;
-    if (S.mode === "study" || S.mode === "recall") {
-      if (e.key === " " || e.key === "Enter") {
-        if (S.mode === "study") { e.preventDefault(); S.studyFlipped = !S.studyFlipped; showStudy(); }
+  // Keyboard: drill answers keep their keys; everywhere else, single
+  // keys switch views and controls. Typing in a field is never
+  // hijacked, except Escape, which backs out of layers.
+  function handleKey(key, targetTag) {
+    if ((targetTag === "INPUT" || targetTag === "TEXTAREA" || targetTag === "SELECT")
+        && key !== "Escape") return;
+    if (key === "Escape") {
+      if (trayOpen) { closeTray(); return; }
+      if (!el("games-drop").hidden) {
+        el("games-drop").hidden = true;
+        el("games-btn").setAttribute("aria-expanded", "false");
+        return;
       }
+      if (currentView !== "menu") showView("menu");
       return;
     }
-    var c = S.current;
-    if (!c) return;
-    if (!c.answered && ["1", "2", "3", "4"].indexOf(e.key) >= 0) {
-      var i = parseInt(e.key, 10) - 1;
-      if (c.choices[i] !== undefined) answer(c.choices[i]);
-    } else if (c.answered && (e.key === " " || e.key === "Enter")) {
-      e.preventDefault();
-      nextQuestion();
+    if (currentView === "drill") {
+      if (S.mode === "study" || S.mode === "recall") {
+        if ((key === " " || key === "Enter") && S.mode === "study") {
+          S.studyFlipped = !S.studyFlipped; showStudy();
+        }
+        if (key !== "t" && key !== "T" && key !== "s" && key !== "S"
+            && key !== "u" && key !== "U" && key !== "f" && key !== "F") return;
+      } else {
+        var c = S.current;
+        if (c && !c.answered && ["1", "2", "3", "4"].indexOf(key) >= 0) {
+          var i = parseInt(key, 10) - 1;
+          if (c.choices[i] !== undefined) { answer(c.choices[i]); return; }
+        } else if (c && c.answered && (key === " " || key === "Enter")) {
+          nextQuestion(); return;
+        }
+        if (["1", "2", "3", "4"].indexOf(key) >= 0) return;
+      }
     }
+    if (key === "t" || key === "T") { toggleTray(); return; }
+    if (key === "s" || key === "S") { toggleSound(); return; }
+    if (key === "u" || key === "U") { toggleMusic(); return; }
+    if (key === "f" || key === "F") { toggleFullscreen(); return; }
+    if (key === "n" || key === "N") {
+      if (currentView === "drill") { if (!el("next-btn").hidden) nextQuestion(); }
+      else if (currentView === "board") startBoard();
+      else if (currentView === "cards") startCards();
+      else if (currentView === "numbers") startNumbers();
+      return;
+    }
+    var games = { "0": "menu", "1": "drill", "2": "board", "3": "cards", "4": "numbers", "5": "reference" };
+    if (games[key]) {
+      var g = games[key];
+      if (g === "menu") showView("menu");
+      else if (g === "drill") { showView("drill"); if (S.mode === "study") nextStudy(); else newQuestion(); }
+      else if (g === "board") { showView("board"); startBoard(); }
+      else if (g === "cards") { showView("cards"); startCards(); }
+      else if (g === "numbers") { showView("numbers"); startNumbers(); }
+      else if (g === "reference") { showView("reference"); renderReference(); }
+    }
+  }
+  document.addEventListener("keydown", function (e) {
+    var tag = e.target && e.target.tagName;
+    if (currentView === "drill" && (e.key === " " || e.key === "Enter")
+        && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") e.preventDefault();
+    handleKey(e.key, tag);
   });
   el("pack").addEventListener("change", function (e) {
     var found = null;
@@ -1609,14 +2127,27 @@ function init() {
     el("mode").value = S.mode;
     el("weak-btn").setAttribute("aria-pressed", S.weakOnly ? "true" : "false");
     el("weak-btn").textContent = S.weakOnly ? "Weak only: on" : "Weak only";
-    el("sound-btn").setAttribute("aria-pressed", S.soundOn ? "true" : "false");
-    el("sound-btn").textContent = S.soundOn ? "Sound: on" : "Sound: off";
+    syncSoundBtn();
+    loadFontPrefs();
+    loadCustomThemes();
+    var savedTheme = null;
+    try { savedTheme = localStorage.getItem("mnemonic-drill-theme"); } catch (e) {}
+    applyTheme(THEMES[savedTheme] ? savedTheme : "console");
+    loadMusicPrefs();
+    syncMusicBtn();
+    syncFullscreenBtn();
     setPack(target);
     setMode(S.mode);
     showView("menu");
   }).catch(function () {
     // Storage failed (e.g. a local file on a phone): the game still
     // starts with the built-in pack instead of stalling on a blank menu.
+    loadFontPrefs();
+    loadCustomThemes();
+    applyTheme("console");
+    loadMusicPrefs();
+    syncMusicBtn();
+    syncFullscreenBtn();
     setPack(BUILTIN_PACK);
     setMode(S.mode);
     showView("menu");

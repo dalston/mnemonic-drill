@@ -23,7 +23,7 @@ Open `web/mnemonic-drill.html` in any modern browser.
     the file (menu, then the star) or reopen it from Downloads.
   - If buttons do not respond at all, check the downloaded file size
     first: a truncated download is the usual cause. The current file is
-    about 1.47 MB.
+    about 1.49 MB.
 
 ## Install
 
@@ -33,14 +33,20 @@ included: `install.sh` and `Install.ps1`.
 
 ## Interface
 
-A command bar sits at the top of the page: a Back button (inside a
-game), a Games menu, and a sound toggle. Below the bar, a grab-bar
-opens the Settings tray: press it, or drag it down, to slide the tray
-open; drag it up (or press again) to close it. The tray shows settings
-for the game on screen; on the main menu it holds app-wide settings
-(peg pack selection and management). The look is a dark console in the
-style of the computer interfaces in Ender's Game. The Games menu's last
-item opens Peg Reference.
+A dock-like command bar sits centered at the top of the page: a Back
+button (inside a game), a Games menu, and icon buttons for soundtrack,
+sound, and fullscreen. Below the bar, a grab-bar opens the Settings
+tray: press it, or drag it down, to drop the tray over the content
+below; drag it up (or press again) to close it. The tray shows settings
+for the game on screen; on the main menu it holds app-wide settings in
+tabs: General (peg pack selection and management), Font (font type and
+text and menu size percentages), Theme (built-in themes plus imported
+theme files), and Music (built-in synthesized soundtracks, or an audio
+stream URL or local file). The look is a dark console in the style of
+the computer interfaces in Ender's Game, with a second built-in Light
+theme. The Games menu's last item opens Peg Reference. Keyboard: 0
+menu, 1-5 games, T settings, S sound, U music, F fullscreen, N new or
+next, Esc back; in the drill, 1-4 answer and Space or Enter moves on.
 
 ## Games
 
@@ -48,12 +54,14 @@ item opens Peg Reference.
   Letter to Picture, Number to Action, typed recall, and study cards.
   Mastery is 3 correct in a row; weak items get extra focus. After
   answering, the result overlays the question area, covering the other
-  options, with Next below it.
+  options, with Next below it; Next's space is reserved, so answering
+  never shifts the layout.
 - **Peg Board.** Place pegs 1 to 25 on a grid in number order, left to
   right, then top to bottom. Peg 0 is never placed: the board trains
   counting real objects, starting at 1. Squares are labeled with
   1-based columns (A1, B1, ...) so the first square holds the first
-  object. Two modes: Place (pictures shown) and Hide (squares show "?"
+  object. Prompts only ever ask for pegs that have a square on the
+  current board. Two modes: Place (pictures shown) and Hide (squares show "?"
   until matched).
 - **Memory Cards.** Concentration. Each pair is two different attributes
   of the same peg, for example an Umbrella picture matching 20, or King

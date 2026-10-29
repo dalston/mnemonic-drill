@@ -214,10 +214,136 @@ function eq(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
     html.indexOf("#feedback[hidden] { display: none; }") !== -1);
 
   // No duplicate element ids in the built file (pack/sound controls moved once)
-  ["id=\"pack\"", "id=\"sound-btn\"", "id=\"pack-file\"", "id=\"board-grid\"", "id=\"cards-grid\"", "id=\"num-stage\""].forEach((id) => {
+  ["id=\"pack\"", "id=\"sound-btn\"", "id=\"pack-file\"", "id=\"board-grid\"", "id=\"cards-grid\"", "id=\"num-stage\"",
+   "id=\"music-btn\"", "id=\"fullscreen-btn\"", "id=\"font-type\"", "id=\"font-size\"", "id=\"menu-size\"",
+   "id=\"theme-select\"", "id=\"theme-file\"", "id=\"music-url\"", "id=\"music-file\"", "id=\"music-audio\"",
+   "id=\"tray-tab-general\"", "id=\"tray-tab-font\"", "id=\"tray-tab-theme\"", "id=\"tray-tab-music\""].forEach((id) => {
     const n = html.split(id).length - 1;
     check("exactly one " + id, n === 1, "found " + n);
   });
+
+  // Drill improvements: spatial prompts, overlay tray, dock bar,
+  // icon buttons, tabs, themes, fonts, keyboard
+  // 1. Spatial prompts only ever ask for pegs that have a square.
+  let boardBad = 0;
+  ["rectangle", "triangle", "circle"].forEach((shape) => {
+    for (let w = 1; w <= 8; w++) {
+      for (let h = 1; h <= 8; h++) {
+        getEl("board-shape").value = shape;
+        getEl("board-w").value = String(w);
+        getEl("board-h").value = String(h);
+        M.startBoard();
+        const ok = M.B.pegs.length === M.B.cells.length &&
+          M.B.pegs.every((p, i) => p[0] === i + 1) &&
+          M.B.remaining.every((p) => M.B.pegs.some((q) => q[0] === p[0])) &&
+          (M.B.current === null || M.B.pegs.some((q) => q[0] === M.B.current[0]));
+        if (!ok) boardBad++;
+      }
+    }
+  });
+  check("every shape/size prompts only placeable pegs (1..cells)",
+    boardBad === 0, boardBad + " bad boards");
+  getEl("board-shape").value = "rectangle";
+  getEl("board-w").value = "";
+  getEl("board-h").value = "";
+
+  // 2. Overlay tray, dock bar, tileable background, stable Next button
+  check("settings tray overlays instead of pushing content",
+    html.indexOf(".tray-wrap {\n    position: absolute; top: calc(100% + 6px);") !== -1);
+  check("menu bar is a centered dock, not full width",
+    html.indexOf("width: 94%; margin: 12px auto 0;") !== -1);
+  check("tileable background covers the whole space and stays fixed",
+    html.indexOf("background-attachment: fixed;") !== -1 &&
+    html.indexOf("radial-gradient(circle, rgba(53,224,255,.08) 1px") !== -1);
+  check("Next button reserves its space so answering never shifts layout",
+    html.indexOf("#next-btn[hidden] { display: block; visibility: hidden; }") !== -1);
+  check("views and overlays fade fast, not jarringly",
+    html.indexOf("@keyframes fadeIn") !== -1 &&
+    html.indexOf('main > div[id^="view-"] { animation: fadeIn .18s ease-out; }') !== -1);
+  check("prompt images scale to the display",
+    html.indexOf("width: min(280px, 78vw)") !== -1);
+
+  // 3. Icon buttons in the right order: music, sound, fullscreen
+  const musicIdx = html.indexOf('id="music-btn"');
+  const soundIdx = html.indexOf('id="sound-btn"');
+  const fullIdx = html.indexOf('id="fullscreen-btn"');
+  check("music, sound, fullscreen are icon buttons in that order",
+    musicIdx !== -1 && soundIdx !== -1 && fullIdx !== -1 &&
+    musicIdx < soundIdx && soundIdx < fullIdx);
+  check("sound button is an icon, not text",
+    soundIdx !== -1 &&
+    html.slice(soundIdx, soundIdx + 200).indexOf("&#128266;") !== -1);
+
+  // 4. Main Settings tabs and controls
+  ["data-tab=\"general\"", "data-tab=\"font\"", "data-tab=\"theme\"", "data-tab=\"music\"",
+   "id=\"font-type\"", "id=\"font-size\"", "id=\"menu-size\"",
+   "id=\"theme-select\"", "id=\"theme-file\"",
+   "id=\"music-url\"", "id=\"music-file\"", "id=\"music-audio\"",
+   "id=\"tray-tab-general\"", "id=\"tray-tab-font\"", "id=\"tray-tab-theme\"", "id=\"tray-tab-music\""].forEach((frag) => {
+    check("present: " + frag, html.indexOf(frag) !== -1);
+  });
+  check("number memorizer already defaults to phone format",
+    html.indexOf('id="num-format" value="###-###-####"') !== -1);
+
+  // 5. Themes
+  check("theme starts on Console", M.themeId() === "console");
+  M.applyTheme("light");
+  check("applying Light switches the active theme",
+    M.themeId() === "light" && store["mnemonic-drill-theme"] === "light");
+  check("built-in themes cannot be deleted",
+    getEl("theme-delete-btn").disabled === true);
+  M.applyTheme("nope");
+  check("unknown theme is ignored", M.themeId() === "light");
+  M.applyTheme("console");
+  check("back to Console", M.themeId() === "console");
+
+  // 6. Font preferences
+  M.applyFontPrefs("mono", 120, 90);
+  check("font prefs apply and label",
+    M.fontPrefs().type === "mono" && M.fontPrefs().size === 120 && M.fontPrefs().menu === 90 &&
+    getEl("font-size-val").textContent === "120%" &&
+    getEl("menu-size-val").textContent === "90%");
+  M.applyFontPrefs("mono", 200, 10);
+  check("font sizes clamp to 80-130",
+    M.fontPrefs().size === 130 && M.fontPrefs().menu === 80);
+  M.applyFontPrefs("default", 100, 100);
+
+  // 7. Soundtracks
+  M.setSoundtrack("arcade");
+  check("soundtrack selection sticks",
+    M.musicSource() === "arcade" &&
+    JSON.parse(store["mnemonic-drill-music"]).source === "arcade");
+  M.setSoundtrack("nope");
+  check("unknown soundtrack is ignored", M.musicSource() === "arcade");
+  M.setSoundtrack("smooth");
+  check("music toggle is safe with no audio context",
+    (() => { try { M.toggleMusic(); return M.musicPlaying() === false; } catch (e) { return false; } })());
+
+  // 8. Keyboard
+  getEl("cards-rows").value = "2";
+  getEl("cards-cols").value = "2";
+  M.handleKey("3", null);
+  check("key 3 opens Memory Cards", M.view() === "cards");
+  getEl("games-drop").hidden = true;
+  M.handleKey("Escape", null);
+  check("Escape backs out to the menu", M.view() === "menu");
+  M.handleKey("1", null);
+  check("key 1 opens the drill", M.view() === "drill");
+  const soundBefore = M.S.soundOn;
+  M.handleKey("s", null);
+  check("key s toggles sound", M.S.soundOn !== soundBefore);
+  M.handleKey("s", null);
+  check("key s toggles sound back", M.S.soundOn === soundBefore);
+  M.handleKey("0", null);
+  check("key 0 returns to the menu", M.view() === "menu");
+  M.handleKey("t", null);
+  check("key t toggles the tray open", M.trayOpen() === true);
+  M.handleKey("t", null);
+  check("key t toggles the tray closed", M.trayOpen() === false);
+  check("typing in a field is never hijacked",
+    (() => { M.showView("menu"); M.handleKey("3", "INPUT"); return M.view() === "menu"; })());
+  check("menu lists the keyboard shortcuts",
+    html.indexOf("Keyboard: 0 menu") !== -1);
 
   console.log(failures === 0 ? "ALL CHECKS PASSED" : failures + " FAILURES");
   process.exit(failures === 0 ? 0 : 1);
