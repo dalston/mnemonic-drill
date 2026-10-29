@@ -337,16 +337,24 @@ TEMPLATE = r"""<!DOCTYPE html>
     padding: 10px 10px 12px; margin-bottom: 0;
     font-size: calc(15px * var(--menu-scale, 1));
   }
-  .topbar-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  /* One line, always: buttons never wrap to a second row when Back
+     and Reset Drill appear in a game. The brand and view name shrink
+     with an ellipsis first; on the narrowest screens the row scrolls
+     sideways instead of wrapping (the tray drops below the bar, so
+     the scroll lives on the row, never on the bar itself). */
+  .topbar-row { display: flex; align-items: center; flex-wrap: nowrap; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+  .topbar-row::-webkit-scrollbar { display: none; }
+  .bar-btn, .games-wrap { flex-shrink: 0; }
   .brand {
     font-family: Consolas, "Lucida Console", monospace; font-weight: 700;
     letter-spacing: .12em; font-size: .95em; white-space: nowrap; color: var(--text);
+    min-width: 0; overflow: hidden; text-overflow: ellipsis;
   }
   .brand span { color: var(--accent); }
   .view-name {
     font-family: Consolas, "Lucida Console", monospace; font-size: .75em;
     letter-spacing: .14em; text-transform: uppercase; color: var(--muted);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
   }
   .topbar-spacer { flex: 1; }
   .bar-btn {
@@ -445,8 +453,15 @@ TEMPLATE = r"""<!DOCTYPE html>
   .tray-note { color: var(--muted); font-size: .9rem; margin: 8px 0 0; }
   @media (max-width: 480px) {
     .view-name { display: none; }
-    .brand { font-size: .8em; }
+    .brand { display: none; }
+    .topbar { width: auto; margin: 8px 8px 0; padding: 8px 8px 10px; }
+    .topbar-row { gap: 6px; }
     .bar-btn { padding: 0 8px; font-size: .8em; }
+    .bar-btn.icon-btn, #back-btn { width: 40px; }
+    /* Reset Drill becomes an icon button on phones so the row still
+       fits on one line; its label survives in title and aria-label. */
+    #game-reset-btn { width: 40px; padding: 0; font-size: 0; }
+    #game-reset-btn::after { content: "\21ba"; font-size: 1.25rem; }
     .prompt { font-size: 1.25rem; }
     .card { padding: 12px; }
     .choices { gap: 8px; }
@@ -586,6 +601,10 @@ TEMPLATE = r"""<!DOCTYPE html>
                   <option value="triangle">Triangle</option>
                   <option value="reverse">Triangle (reverse)</option>
                   <option value="circle">Circle</option>
+                  <option value="hcircle">Circle (hollow)</option>
+                  <option value="hrect">Rectangle (hollow)</option>
+                  <option value="htriangle">Triangle (hollow)</option>
+                  <option value="hoval">Oval (hollow)</option>
                 </select>
               </label>
               <label id="board-w-label">Width <input type="number" id="board-w" value="5" min="1" max="8"></label>
@@ -707,7 +726,7 @@ TEMPLATE = r"""<!DOCTYPE html>
   <div id="view-board" hidden>
     <div class="card">
       <h2 style="margin-top:0">Peg Board</h2>
-      <p class="menu-desc">Each peg lives in one square, always in number order, left to right, top to bottom, starting at peg 1. Fox (5) always lands in the same square on the same board, so you memorize places, not just pegs. Squares are labeled with 1-based columns (A1, B1, …) so the first square holds the first object. Board setup lives in Settings, on the menu bar.</p>
+      <p class="menu-desc">Each peg lives in one square, always in number order, left to right, top to bottom, starting at peg 1. Fox (5) always lands in the same square on the same board, so you memorize places, not just pegs. Squares are labeled with 1-based columns (A1, B1, …) so the first square holds the first object. Hollow shapes run clockwise from the left side instead, for memory-palace routes. Board setup lives in Settings, on the menu bar.</p>
       <div id="board-prompt-wrap" style="margin:10px 0"></div>
       <div class="board-wrap"><div class="board-grid" id="board-grid"></div></div>
       <div class="feedback" id="board-feedback"></div>
@@ -1272,10 +1291,12 @@ function resetCurrentGame() {
   else if (currentView === "cards") startCards();
   else if (currentView === "numbers") startNumbers();
 }
-// Triangle, Triangle (reverse) and Circle are sized by peg count;
-// Rectangle keeps Width and Height.
+// Triangle, Triangle (reverse), Circle and the hollow shapes other
+// than hollow rectangle are sized by peg count; both rectangles keep
+// Width and Height.
 function syncBoardSizeInputs() {
-  var pegCount = (el("board-shape").value !== "rectangle");
+  var v = el("board-shape").value;
+  var pegCount = (v !== "rectangle" && v !== "hrect");
   el("board-w-label").hidden = pegCount;
   el("board-h-label").hidden = pegCount;
   el("board-count-label").hidden = !pegCount;
@@ -1316,6 +1337,73 @@ function shapeCells(shape, w, h) {
 }
 function boardCells(shape, w, h) {
   return shapeCells(shape, w, h).slice(0, 25);
+}
+function cellLabel(r, c) { return String.fromCharCode(65 + r) + (c + 1); }
+// Hollow shapes: the outline of a filled shape, ordered clockwise
+// from the left side, so peg 1 always starts on the left and the
+// rest follow the palace route around the outside.
+function hollowSet(baseShape, w, h) {
+  var filled = {};
+  shapeCells(baseShape, w, h).forEach(function (cell) { filled[cell.r + ":" + cell.c] = true; });
+  var out = {};
+  for (var r = 0; r < h; r++) for (var c = 0; c < w; c++) {
+    if (!filled[r + ":" + c]) continue;
+    if (r === 0 || r === h - 1 || c === 0 || c === w - 1 ||
+        !filled[(r - 1) + ":" + c] || !filled[(r + 1) + ":" + c] ||
+        !filled[r + ":" + (c - 1)] || !filled[r + ":" + (c + 1)]) {
+      out[r + ":" + c] = true;
+    }
+  }
+  return out;
+}
+function rectPerimeterOrder(set, w, h) {
+  // Clockwise from the top-left corner: top row, right side,
+  // bottom row, left side. A one-cell-wide board is just a line.
+  var cells = [];
+  function take(r, c) { if (set[r + ":" + c]) cells.push({ r: r, c: c, label: cellLabel(r, c) }); }
+  if (w <= 1 || h <= 1) {
+    for (var r = 0; r < h; r++) for (var c = 0; c < w; c++) take(r, c);
+    return cells;
+  }
+  for (var c = 0; c < w; c++) take(0, c);
+  for (var r = 1; r < h; r++) take(r, w - 1);
+  for (var c = w - 2; c >= 0; c--) take(h - 1, c);
+  for (var r = h - 2; r >= 1; r--) take(r, 0);
+  return cells;
+}
+function trianglePerimeterOrder(set, w, h) {
+  // Clockwise from the top vertex: down the left edge, right along
+  // the base, up the diagonal.
+  var cells = [];
+  function take(r, c) { if (set[r + ":" + c]) cells.push({ r: r, c: c, label: cellLabel(r, c) }); }
+  for (var r = 0; r < h; r++) take(r, 0);
+  for (var c = 1; c < w; c++) take(h - 1, c);
+  for (var d = h - 2; d >= 1; d--) take(d, d);
+  return cells;
+}
+function angleOrder(set, w, h) {
+  // Clockwise from the leftmost point: polar angle around the center,
+  // math angle descending, so west comes first, then over the top.
+  var cr = (h - 1) / 2, cc = (w - 1) / 2;
+  var cells = [];
+  for (var r = 0; r < h; r++) for (var c = 0; c < w; c++)
+    if (set[r + ":" + c]) cells.push({ r: r, c: c, label: cellLabel(r, c) });
+  cells.sort(function (a, b) {
+    var aa = Math.atan2(cr - a.r, a.c - cc);
+    var ab = Math.atan2(cr - b.r, b.c - cc);
+    if (ab !== aa) return ab - aa;
+    var da = (a.c - cc) * (a.c - cc) + (a.r - cr) * (a.r - cr);
+    var db = (b.c - cc) * (b.c - cc) + (b.r - cr) * (b.r - cr);
+    return da - db;
+  });
+  return cells;
+}
+function hollowCells(baseShape, w, h, orderFn) {
+  return orderFn(hollowSet(baseShape, w, h), w, h);
+}
+function scoreLess(a, b) {
+  for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i];
+  return false;
 }
 function genNumber(fmt, rnd) {
   rnd = rnd || Math.random;
@@ -1360,50 +1448,92 @@ function startBoard() {
   // A board holds at most 25 pegs (peg 0 is never placed: counting
   // trains actual objects, starting at 1).
   var shapeNote = "";
-  if (B.shape === "rectangle") {
+  if (B.shape === "rectangle" || B.shape === "hrect") {
     B.w = Math.max(1, Math.min(8, parseInt(el("board-w").value, 10) || 5));
     B.h = Math.max(1, Math.min(8, parseInt(el("board-h").value, 10) || 4));
     // Trim the height (then width) so no square is left blank, and
-    // show the trimmed size in the inputs.
+    // show the trimmed size in the inputs. A hollow rectangle trims
+    // on its outline count, not its area.
     var trimmed = false;
-    while (B.w * B.h > 25) {
-      if (B.h > 1) B.h--;
-      else B.w--;
-      trimmed = true;
+    if (B.shape === "rectangle") {
+      while (B.w * B.h > 25) {
+        if (B.h > 1) B.h--;
+        else B.w--;
+        trimmed = true;
+      }
+      B.cells = boardCells(B.shape, B.w, B.h);
+      if (trimmed) shapeNote = "Board trimmed to fit 25 pegs.";
+    } else {
+      B.cells = hollowCells("rectangle", B.w, B.h, rectPerimeterOrder);
+      while (B.cells.length > 25) {
+        if (B.h > 1) B.h--;
+        else B.w--;
+        trimmed = true;
+        B.cells = hollowCells("rectangle", B.w, B.h, rectPerimeterOrder);
+      }
+      shapeNote = trimmed ? "Board trimmed to fit 25 pegs."
+        : ("Hollow rectangle holds " + B.cells.length + " pegs.");
     }
     el("board-w").value = String(B.w);
     el("board-h").value = String(B.h);
-    if (trimmed) shapeNote = "Board trimmed to fit 25 pegs.";
-    B.cells = boardCells(B.shape, B.w, B.h);
   } else {
-    // Triangle, Triangle (reverse) and Circle are sized by peg count,
-    // not width and height: pick the square grid whose full shape
-    // holds nearest to the requested count (never more than 25), so
-    // a triangle keeps 1 peg on top and the most on the bottom row,
-    // its reverse keeps 1 on the bottom and the most on top, and a
-    // circle stays round. The actual count is written back.
+    // Every other shape is sized by peg count, not width and height:
+    // pick the grid whose shape holds nearest to the requested count
+    // (never more than 25), so a triangle keeps 1 peg on top and the
+    // most on the bottom row, its reverse keeps 1 on the bottom and
+    // the most on top, and a circle stays round. Hollow shapes run
+    // clockwise from the left side. The actual count is written back.
     var want = Math.max(1, Math.min(25, parseInt(el("board-count").value, 10) || 20));
-    var best = 1, bestDiff = 1e9;
-    for (var s = 1; s <= 8; s++) {
-      var full = shapeCells(B.shape, s, s).length;
-      if (full > 25) continue;
-      var d = Math.abs(full - want);
-      if (d < bestDiff) { bestDiff = d; best = s; }
+    var names = { triangle: "Triangle", reverse: "Triangle (reverse)", circle: "Circle",
+      htriangle: "Hollow triangle", hcircle: "Hollow circle", hoval: "Hollow oval" };
+    if (B.shape === "htriangle" || B.shape === "hcircle") {
+      var best = 1, bestDiff = 1e9;
+      for (var s = 1; s <= 8; s++) {
+        var cells = (B.shape === "htriangle")
+          ? hollowCells("triangle", s, s, trianglePerimeterOrder)
+          : hollowCells("circle", s, s, angleOrder);
+        if (cells.length > 25 || cells.length === 0) continue;
+        var d = Math.abs(cells.length - want);
+        if (d < bestDiff) { bestDiff = d; best = s; B.cells = cells; }
+      }
+      B.w = best; B.h = best;
+    } else if (B.shape === "hoval") {
+      // An oval needs width and height, so search every landscape
+      // and portrait pair: nearest count wins, then the most
+      // square-like shape, then landscape.
+      var bestScore = null;
+      for (var w = 1; w <= 8; w++) for (var h = 1; h <= 8; h++) {
+        if (w === h) continue;
+        var cells = hollowCells("circle", w, h, angleOrder);
+        if (cells.length > 25 || cells.length === 0) continue;
+        var score = [Math.abs(cells.length - want), Math.abs(w - h), w < h ? 1 : 0, w * h, w];
+        if (!bestScore || scoreLess(score, bestScore)) {
+          bestScore = score; B.w = w; B.h = h; B.cells = cells;
+        }
+      }
+    } else {
+      var best = 1, bestDiff = 1e9;
+      for (var s = 1; s <= 8; s++) {
+        var full = shapeCells(B.shape, s, s).length;
+        if (full > 25) continue;
+        var d = Math.abs(full - want);
+        if (d < bestDiff) { bestDiff = d; best = s; }
+      }
+      B.w = best; B.h = best;
+      B.cells = shapeCells(B.shape, B.w, B.h);
     }
-    B.w = best; B.h = best;
-    B.cells = shapeCells(B.shape, B.w, B.h);
     el("board-count").value = String(B.cells.length);
     if (B.cells.length !== want) {
-      var names = { triangle: "Triangle", reverse: "Triangle (reverse)", circle: "Circle" };
       shapeNote = "Nearest " + (names[B.shape] || B.shape) + " holds " + B.cells.length + " pegs.";
     }
   }
-  // Fixed placement, never shuffled: pegs 1 to 25 sit in number order,
-  // left to right, top to bottom, so a peg always lands in the same
-  // square on the same board. Bear (1) is always the first square and
-  // Fox (5) is always the 5th square of a 5-wide rectangle board,
-  // wherever that board is opened. Peg 0 is excluded on purpose:
-  // the board trains counting real objects, starting at 1.
+  // Fixed placement, never shuffled: pegs 1 to 25 sit in the board's
+  // cell order (row-major for filled boards, clockwise from the left
+  // for hollow ones), so a peg always lands in the same square on
+  // the same board. Bear (1) is always the first square and Fox (5)
+  // is always the 5th square of a 5-wide rectangle board, wherever
+  // that board is opened. Peg 0 is excluded on purpose: the board
+  // trains counting real objects, starting at 1.
   B.pegs = pegs().slice().sort(function (a, b) { return a[0] - b[0]; })
     .filter(function (p) { return p[0] > 0; })
     .slice(0, B.cells.length);
@@ -2487,7 +2617,7 @@ window.MnemonicDrill = {
   boardCells: boardCells, genNumber: genNumber,
   digitsOf: digitsOf, weightedPick: weightedPick,
   startBoard: startBoard, startCards: startCards, startNumbers: startNumbers,
-  shapeCells: shapeCells, syncBoardSizeInputs: syncBoardSizeInputs,
+  shapeCells: shapeCells, hollowCells: hollowCells, syncBoardSizeInputs: syncBoardSizeInputs,
   STATS: STATS, renderStats: renderStats, resetStats: resetStats,
   boardAttempt: boardAttempt, flipCard: flipCard, gradeNumbers: gradeNumbers,
   renderReference: renderReference,

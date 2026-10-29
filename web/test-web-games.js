@@ -557,6 +557,81 @@ function eq(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
     M.STATS.cardsCompleted === 0 && M.STATS.pairsFound === 0 && M.STATS.numbersBest === 0 &&
     M.S.score === 0 && M.S.best === 0 && M.S.perPeg[2].mastered === false);
 
+  // Hollow Peg Board shapes: clockwise from the left
+  getEl("board-shape").value = "hrect";
+  getEl("board-w").value = "5";
+  getEl("board-h").value = "4";
+  getEl("board-mode").value = "place";
+  getEl("board-prompt").value = "number";
+  M.showView("board");
+  M.startBoard();
+  check("hollow rectangle 5x4 holds its 14 outline squares",
+    M.B.cells.length === 14 && M.B.pegs.length === 14 &&
+    M.B.cells[0].r === 0 && M.B.cells[0].c === 0 &&
+    M.B.cells[4].r === 0 && M.B.cells[4].c === 4 &&
+    M.B.cells[5].r === 1 && M.B.cells[5].c === 4 &&
+    M.B.cells[13].r === 1 && M.B.cells[13].c === 0);
+  check("hollow rectangle reports its outline count",
+    getEl("board-note").textContent === "Hollow rectangle holds 14 pegs.");
+  getEl("board-w").value = "8";
+  getEl("board-h").value = "8";
+  M.startBoard();
+  check("hollow rectangle trims to fit 25 pegs",
+    M.B.w === 8 && M.B.h === 6 && M.B.cells.length === 24);
+  getEl("board-shape").value = "htriangle";
+  getEl("board-count").value = "12";
+  M.startBoard();
+  check("hollow triangle runs clockwise from the top",
+    M.B.cells.length === 12 &&
+    M.B.cells[0].r === 0 && M.B.cells[0].c === 0 &&
+    M.B.cells[4].r === 4 && M.B.cells[4].c === 0 &&
+    M.B.cells[5].r === 4 && M.B.cells[5].c === 1 &&
+    M.B.cells[11].r === 1 && M.B.cells[11].c === 1);
+  getEl("board-shape").value = "hcircle";
+  getEl("board-count").value = "12";
+  M.startBoard();
+  check("hollow circle starts on the left and runs clockwise",
+    M.B.cells.length === 12 &&
+    M.B.cells[0].r === 2 && M.B.cells[0].c === 0);
+  getEl("board-shape").value = "hoval";
+  getEl("board-count").value = "12";
+  M.startBoard();
+  check("hollow oval prefers a square-like landscape and starts on the left",
+    M.B.w === 6 && M.B.h === 4 && M.B.cells.length === 12 &&
+    M.B.cells[0].r === 1 && M.B.cells[0].c === 0);
+  getEl("board-shape").value = "hrect";
+  M.syncBoardSizeInputs();
+  check("hollow rectangle keeps Width/Height",
+    getEl("board-w-label").hidden === false && getEl("board-h-label").hidden === false &&
+    getEl("board-count-label").hidden === true);
+  getEl("board-shape").value = "hoval";
+  M.syncBoardSizeInputs();
+  check("hollow oval uses Peg Count",
+    getEl("board-w-label").hidden === true && getEl("board-h-label").hidden === true &&
+    getEl("board-count-label").hidden === false);
+  // A hollow board plays through to Again! like any other board
+  getEl("board-shape").value = "hoval";
+  getEl("board-count").value = "12";
+  M.startBoard();
+  const hbc0 = M.STATS.boardsCompleted;
+  while (M.B.current) {
+    const bi = M.B.pegs.findIndex((p) => p[0] === M.B.current[0]);
+    M.boardAttempt(bi);
+  }
+  check("hollow board completes to Again!",
+    getEl("board-prompt-wrap").innerHTML.indexOf("Again!") !== -1 &&
+    M.STATS.boardsCompleted === hbc0 + 1);
+
+  // Menu bar stays on one line on every screen
+  const tri = html.indexOf(".topbar-row");
+  check("menu bar row never wraps",
+    html.slice(tri, tri + 300).indexOf("flex-wrap: nowrap") !== -1);
+  const bri = html.indexOf(".brand {");
+  check("brand shrinks with an ellipsis instead of pushing buttons",
+    html.slice(bri, bri + 500).indexOf("min-width: 0") !== -1);
+  check("Reset Drill becomes an icon on phones",
+    html.indexOf("game-reset-btn::after") !== -1);
+
   console.log(failures === 0 ? "ALL CHECKS PASSED" : failures + " FAILURES");
   process.exit(failures === 0 ? 0 : 1);
 })().catch((e) => { console.error("HARNESS ERROR", e); process.exit(2); });
