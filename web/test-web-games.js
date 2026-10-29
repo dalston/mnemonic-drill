@@ -345,6 +345,23 @@ function eq(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   check("menu lists the keyboard shortcuts",
     html.indexOf("Keyboard: 0 menu") !== -1);
 
+  // Peg Board keeps its size: captions overlay, prompt area reserved,
+  // board breaks out wider on wide displays
+  check("board pictures and captions are overlaid, never in flow",
+    html.indexOf(".board-cell img { position: absolute; inset: 0;") !== -1 &&
+    html.indexOf(".board-cell .coord {\n    position: absolute;") !== -1);
+  check("board captions truncate instead of growing the cell",
+    html.indexOf("text-overflow: ellipsis;") !== -1);
+  check("placed board cells carry the full caption as a title",
+    html.indexOf('<span class="coord" title="') !== -1);
+  check("prompt area keeps its height across prompt types",
+    html.indexOf("#board-prompt-wrap { min-height: 236px;") !== -1);
+  check("board breaks out wider on wide displays",
+    html.indexOf("#view-board { width: min(94vw, 920px);") !== -1);
+  check("main column grows modestly on wide displays",
+    html.indexOf("@media (min-width: 1000px)") !== -1 &&
+    html.indexOf("main { max-width: 680px; }") !== -1);
+
   console.log(failures === 0 ? "ALL CHECKS PASSED" : failures + " FAILURES");
   process.exit(failures === 0 ? 0 : 1);
 })().catch((e) => { console.error("HARNESS ERROR", e); process.exit(2); });

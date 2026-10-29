@@ -222,14 +222,24 @@ TEMPLATE = r"""<!DOCTYPE html>
   .board-wrap { background: #0b2a5b; border-radius: 16px; padding: 12px; margin-bottom: 12px; }
   .board-grid { display: grid; gap: 6px; }
   .board-cell {
+    position: relative; overflow: hidden;
     aspect-ratio: 1; border-radius: 8px; border: 2px solid #3b82f6;
     background: #123a7a; color: #dbeafe; cursor: pointer;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     font-weight: 700; font-size: .95rem; padding: 2px;
     touch-action: manipulation; -webkit-tap-highlight-color: transparent;
   }
-  .board-cell img { width: 100%; height: 100%; object-fit: contain; }
-  .board-cell .coord { font-size: .8rem; color: #93c5fd; }
+  /* The picture and caption are overlaid inside the square, never in
+     flow: placing a peg fills the cell without changing its size, so
+     the board never shifts when a caption appears. The caption slot
+     is in the same place on every cell, placed or not. */
+  .board-cell img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .board-cell .coord {
+    position: absolute; left: 3px; right: 3px; bottom: 3px;
+    font-size: .8rem; color: #93c5fd;
+    background: rgba(4, 7, 13, .55); border-radius: 4px; padding: 1px 4px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
   .board-cell.sea { background: transparent; border-color: transparent; cursor: default; }
   .board-cell.armed { outline: 3px solid #facc15; }
   .board-cell.flash-wrong { background: #7f1d1d; border-color: #f87171; }
@@ -242,6 +252,17 @@ TEMPLATE = r"""<!DOCTYPE html>
   }
   .prompt-chip img { width: 160px; height: 160px; object-fit: contain; }
   .prompt-chip.armed { outline: 4px solid #facc15; }
+  /* The prompt area keeps its full height whatever the prompt type:
+     a picture chip is far taller than a text chip, so without this
+     the grid below would jump every time the prompt changed. */
+  #board-prompt-wrap { min-height: 236px; display: flex; align-items: center; justify-content: center; }
+  /* The board breaks out of the compact column on wide displays so
+     it can use the width available, while the other games stay
+     compact. On narrow displays it is just the viewport width. */
+  #view-board { width: min(94vw, 920px); margin-left: 50%; transform: translateX(-50%); }
+  @media (min-width: 1000px) {
+    main { max-width: 680px; }
+  }
   /* Memory cards. */
   .cards-grid { display: grid; gap: 10px; margin-bottom: 12px; }
   .mem-card {
@@ -418,6 +439,7 @@ TEMPLATE = r"""<!DOCTYPE html>
     .prompt { font-size: 1.25rem; }
     .card { padding: 12px; }
     .choices { gap: 8px; }
+    .board-cell .coord { font-size: .65rem; }
   }
 </style>
 </head>
@@ -1320,7 +1342,8 @@ function renderBoard() {
       d.className = "board-cell" + (revealed ? " done" : "");
       d.setAttribute("data-cell", String(idx));
       if (revealed) {
-        d.innerHTML = imgTag(peg[0]) + '<span class="coord">#' + peg[0] + " " + B.cells[idx].label + " " + peg[2] + "</span>";
+        var cap = "#" + peg[0] + " " + B.cells[idx].label + " " + peg[2];
+        d.innerHTML = imgTag(peg[0]) + '<span class="coord" title="' + cap + '">' + cap + "</span>";
       } else if (B.mode === "hide") {
         d.innerHTML = "<span>?</span>";
       } else {

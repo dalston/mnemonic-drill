@@ -23,7 +23,7 @@ Open `web/mnemonic-drill.html` in any modern browser.
     the file (menu, then the star) or reopen it from Downloads.
   - If buttons do not respond at all, check the downloaded file size
     first: a truncated download is the usual cause. The current file is
-    about 1.49 MB.
+    about 1.50 MB.
 
 ## Install
 
@@ -61,7 +61,11 @@ next, Esc back; in the drill, 1-4 answer and Space or Enter moves on.
   counting real objects, starting at 1. Squares are labeled with
   1-based columns (A1, B1, ...) so the first square holds the first
   object. Prompts only ever ask for pegs that have a square on the
-  current board. Two modes: Place (pictures shown) and Hide (squares show "?"
+  current board. Cells keep their size when a peg is placed: the picture
+  and caption overlay inside the square, so the board never shifts, and
+  the prompt area keeps its height across prompt types. On wide displays
+  the board widens up to 920px while the other games stay compact.
+  Two modes: Place (pictures shown) and Hide (squares show "?"
   until matched).
 - **Memory Cards.** Concentration. Each pair is two different attributes
   of the same peg, for example an Umbrella picture matching 20, or King
