@@ -560,24 +560,28 @@ function eq(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   // Hollow Peg Board shapes: clockwise from the left
   getEl("board-shape").value = "hrect";
   getEl("board-w").value = "5";
-  getEl("board-h").value = "4";
+  getEl("board-count").value = "14";
   getEl("board-mode").value = "place";
   getEl("board-prompt").value = "number";
   M.showView("board");
   M.startBoard();
-  check("hollow rectangle 5x4 holds its 14 outline squares",
-    M.B.cells.length === 14 && M.B.pegs.length === 14 &&
+  check("hollow rectangle 5 wide picks the height its pegs can fill",
+    M.B.w === 5 && M.B.h === 4 && M.B.cells.length === 14 && M.B.pegs.length === 14 &&
     M.B.cells[0].r === 0 && M.B.cells[0].c === 0 &&
     M.B.cells[4].r === 0 && M.B.cells[4].c === 4 &&
     M.B.cells[5].r === 1 && M.B.cells[5].c === 4 &&
     M.B.cells[13].r === 1 && M.B.cells[13].c === 0);
-  check("hollow rectangle reports its outline count",
-    getEl("board-note").textContent === "Hollow rectangle holds 14 pegs.");
+  check("hollow rectangle reports its chosen height",
+    getEl("board-note").textContent === "Hollow rectangle 5 wide × 4 high holds 14 pegs.");
+  getEl("board-count").value = "25";
   getEl("board-w").value = "8";
-  getEl("board-h").value = "8";
   M.startBoard();
-  check("hollow rectangle trims to fit 25 pegs",
+  check("hollow rectangle height caps at the peg ceiling",
     M.B.w === 8 && M.B.h === 6 && M.B.cells.length === 24);
+  getEl("board-count").value = "5";
+  M.startBoard();
+  check("a width that alone needs more stations falls back to height 1",
+    M.B.w === 8 && M.B.h === 1 && M.B.cells.length === 8);
   getEl("board-shape").value = "htriangle";
   getEl("board-count").value = "12";
   M.startBoard();
@@ -615,9 +619,9 @@ function eq(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
     getEl("board-note").textContent === "Largest Triangle within 13 pegs holds 10 pegs.");
   getEl("board-shape").value = "hrect";
   M.syncBoardSizeInputs();
-  check("hollow rectangle keeps Width/Height",
-    getEl("board-w-label").hidden === false && getEl("board-h-label").hidden === false &&
-    getEl("board-count-label").hidden === true);
+  check("hollow rectangle keeps Width, hides Height, shows Peg Count",
+    getEl("board-w-label").hidden === false && getEl("board-h-label").hidden === true &&
+    getEl("board-count-label").hidden === false);
   getEl("board-shape").value = "hoval";
   M.syncBoardSizeInputs();
   check("hollow oval uses Peg Count",

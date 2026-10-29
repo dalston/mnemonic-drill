@@ -1291,15 +1291,14 @@ function resetCurrentGame() {
   else if (currentView === "cards") startCards();
   else if (currentView === "numbers") startNumbers();
 }
-// Triangle, Triangle (reverse), Circle and the hollow shapes other
-// than hollow rectangle are sized by peg count; both rectangles keep
-// Width and Height.
+// Filled rectangle keeps Width and Height. Hollow rectangle keeps
+// Width and takes Peg Count, its height chosen automatically. Every
+// other shape takes Peg Count only.
 function syncBoardSizeInputs() {
   var v = el("board-shape").value;
-  var pegCount = (v !== "rectangle" && v !== "hrect");
-  el("board-w-label").hidden = pegCount;
-  el("board-h-label").hidden = pegCount;
-  el("board-count-label").hidden = !pegCount;
+  el("board-w-label").hidden = (v !== "rectangle" && v !== "hrect");
+  el("board-h-label").hidden = (v !== "rectangle");
+  el("board-count-label").hidden = (v === "rectangle");
 }
 function openTray() {
   trayOpen = true;
@@ -1448,34 +1447,42 @@ function startBoard() {
   // A board holds at most 25 pegs (peg 0 is never placed: counting
   // trains actual objects, starting at 1).
   var shapeNote = "";
-  if (B.shape === "rectangle" || B.shape === "hrect") {
+  if (B.shape === "rectangle") {
     B.w = Math.max(1, Math.min(8, parseInt(el("board-w").value, 10) || 5));
     B.h = Math.max(1, Math.min(8, parseInt(el("board-h").value, 10) || 4));
     // Trim the height (then width) so no square is left blank, and
-    // show the trimmed size in the inputs. A hollow rectangle trims
-    // on its outline count, not its area.
+    // show the trimmed size in the inputs.
     var trimmed = false;
-    if (B.shape === "rectangle") {
-      while (B.w * B.h > 25) {
-        if (B.h > 1) B.h--;
-        else B.w--;
-        trimmed = true;
-      }
-      B.cells = boardCells(B.shape, B.w, B.h);
-      if (trimmed) shapeNote = "Board trimmed to fit 25 pegs.";
-    } else {
-      B.cells = hollowCells("rectangle", B.w, B.h, rectPerimeterOrder);
-      while (B.cells.length > 25) {
-        if (B.h > 1) B.h--;
-        else B.w--;
-        trimmed = true;
-        B.cells = hollowCells("rectangle", B.w, B.h, rectPerimeterOrder);
-      }
-      shapeNote = trimmed ? "Board trimmed to fit 25 pegs."
-        : ("Hollow rectangle holds " + B.cells.length + " pegs.");
+    while (B.w * B.h > 25) {
+      if (B.h > 1) B.h--;
+      else B.w--;
+      trimmed = true;
     }
+    B.cells = boardCells(B.shape, B.w, B.h);
+    if (trimmed) shapeNote = "Board trimmed to fit 25 pegs.";
     el("board-w").value = String(B.w);
     el("board-h").value = String(B.h);
+  } else if (B.shape === "hrect") {
+    // Hollow rectangle: Width is set, Height is not. The height is
+    // the tallest one whose outline the requested pegs can fill, so
+    // the shape always completes with no more stations than pegs.
+    // (A wide board alone can force more stations than requested;
+    // then height 1 is the closest the shape can get.)
+    var want = Math.max(1, Math.min(25, parseInt(el("board-count").value, 10) || 20));
+    B.w = Math.max(1, Math.min(8, parseInt(el("board-w").value, 10) || 5));
+    var bestH = 1;
+    var bestCells = hollowCells("rectangle", B.w, 1, rectPerimeterOrder);
+    for (var h = 2; h <= 8; h++) {
+      var cells = hollowCells("rectangle", B.w, h, rectPerimeterOrder);
+      if (cells.length > want) break;
+      bestH = h; bestCells = cells;
+    }
+    B.h = bestH; B.cells = bestCells;
+    el("board-w").value = String(B.w);
+    el("board-count").value = String(B.cells.length);
+    shapeNote = "Hollow rectangle " + B.w + " wide × " + B.h + " high holds "
+      + B.cells.length + " pegs."
+      + (B.cells.length > want ? " Width alone needs " + B.cells.length + "." : "");
   } else {
     // Every other shape is sized by peg count, not width and height:
     // Peg Count is a hard ceiling, so the board takes the largest
