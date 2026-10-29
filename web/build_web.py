@@ -256,6 +256,17 @@ TEMPLATE = r"""<!DOCTYPE html>
      a picture chip is far taller than a text chip, so without this
      the grid below would jump every time the prompt changed. */
   #board-prompt-wrap { min-height: 236px; display: flex; align-items: center; justify-content: center; }
+  #board-prompt-wrap .board-again { text-align: center; }
+  /* Stats tab: theme-aware rows, bars, and peg strip. */
+  .stats-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .stats-title { font-family: Consolas, "Lucida Console", monospace; font-size: .8rem; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); }
+  .stats-section { margin-bottom: 14px; }
+  .stats-section h4 { margin: 0 0 6px; font-family: Consolas, "Lucida Console", monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); font-size: .85rem; }
+  .stats-row { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--border); font-size: .95rem; }
+  .stats-row span { color: var(--muted); }
+  .stats-row b { color: var(--text); }
+  .stat-peg { display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center; margin: 0 2px 4px 0; border: 1px solid var(--border); border-radius: 6px; font-size: .75rem; color: var(--muted); }
+  .stat-peg.on { background: var(--good); border-color: var(--good); color: #fff; font-weight: 700; }
   /* The board breaks out of the compact column on wide displays so
      it can use the width available, while the other games stay
      compact. On narrow displays it is just the viewport width. */
@@ -457,10 +468,10 @@ TEMPLATE = r"""<!DOCTYPE html>
         <button class="bar-btn" id="games-btn" aria-haspopup="true" aria-expanded="false">Games &#9662;</button>
         <div class="games-drop" id="games-drop" hidden>
           <button data-game="menu">Main Menu</button>
-          <button data-game="drill">Peg Drill (classic)</button>
-          <button data-game="board">Peg Board (spatial)</button>
-          <button data-game="cards">Memory Cards</button>
-          <button data-game="numbers">Number Memorizer</button>
+          <button data-game="drill">Peg Drill</button>
+          <button data-game="board">Peg Board</button>
+          <button data-game="cards">Cards</button>
+          <button data-game="numbers">Numbers</button>
           <button data-game="reference">Peg Reference</button>
         </div>
       </div>
@@ -481,6 +492,7 @@ TEMPLATE = r"""<!DOCTYPE html>
               <button class="tray-tab" data-tab="font">Font</button>
               <button class="tray-tab" data-tab="theme">Theme</button>
               <button class="tray-tab" data-tab="music">Music</button>
+              <button class="tray-tab" data-tab="stats">Stats</button>
             </div>
             <div class="tray-panel" id="tray-tab-general">
               <div class="controls">
@@ -544,6 +556,13 @@ TEMPLATE = r"""<!DOCTYPE html>
               <p class="tray-note">Use the music button on the menu bar to play or stop. Built-in soundtracks are synthesized in the browser. URL and file playback use MP3, WAV, or OGG; MIDI files are not playable that way.</p>
               <audio id="music-audio" loop></audio>
             </div>
+            <div class="tray-panel" id="tray-tab-stats" hidden>
+              <div class="stats-head">
+                <span class="stats-title">Learning Stats</span>
+                <button class="toggle" id="stats-reset-btn">Reset Stats</button>
+              </div>
+              <div id="stats-body"></div>
+            </div>
           </div>
           <div class="tray-section" id="tray-drill" hidden>
             <div class="controls">
@@ -565,11 +584,13 @@ TEMPLATE = r"""<!DOCTYPE html>
                 <select id="board-shape">
                   <option value="rectangle">Rectangle</option>
                   <option value="triangle">Triangle</option>
+                  <option value="reverse">Triangle (reverse)</option>
                   <option value="circle">Circle</option>
                 </select>
               </label>
-              <label>Width <input type="number" id="board-w" value="5" min="1" max="8"></label>
-              <label>Height <input type="number" id="board-h" value="4" min="1" max="8"></label>
+              <label id="board-w-label">Width <input type="number" id="board-w" value="5" min="1" max="8"></label>
+              <label id="board-h-label">Height <input type="number" id="board-h" value="4" min="1" max="8"></label>
+              <label id="board-count-label" hidden>Peg Count <input type="number" id="board-count" value="20" min="1" max="25"></label>
             </div>
             <div class="small-row">
               <label>Play
@@ -632,13 +653,13 @@ TEMPLATE = r"""<!DOCTYPE html>
     <div class="card">
       <h2 style="margin-top:0">Pick a game</h2>
       <p class="menu-desc">Your 0&ndash;25 foundation. All games use the active peg pack; open Settings from the menu bar to change it.</p>
-      <button class="bigbtn menu-btn" data-game="drill">Peg Drill (classic)</button>
+      <button class="bigbtn menu-btn" data-game="drill">Peg Drill</button>
       <p class="menu-desc">Number, picture, letter and action questions, plus study cards.</p>
-      <button class="bigbtn menu-btn secondary" data-game="board">Peg Board (spatial)</button>
+      <button class="bigbtn menu-btn secondary" data-game="board">Peg Board</button>
       <p class="menu-desc">Learn where each peg lives on a battleship-style board. Drag the prompt, or tap its spot.</p>
-      <button class="bigbtn menu-btn secondary" data-game="cards">Memory Cards</button>
+      <button class="bigbtn menu-btn secondary" data-game="cards">Cards</button>
       <p class="menu-desc">Classic concentration: flip two cards. Two cards match when they show different attributes of the same peg.</p>
-      <button class="bigbtn menu-btn secondary" data-game="numbers">Number Memorizer</button>
+      <button class="bigbtn menu-btn secondary" data-game="numbers">Numbers</button>
       <p class="menu-desc">Memorize phone-style numbers with peg pictures above and below each digit.</p>
       <p class="note">Keyboard: 0 menu, 1&ndash;5 games, T settings, S sound, U music, F fullscreen, N new or next, Esc back. In the drill, 1&ndash;4 answer and Space or Enter moves on.</p>
     </div>
@@ -696,7 +717,7 @@ TEMPLATE = r"""<!DOCTYPE html>
 
   <div id="view-cards" hidden>
     <div class="card">
-      <h2 style="margin-top:0">Memory Cards</h2>
+      <h2 style="margin-top:0">Cards</h2>
       <p class="menu-desc">Flip two cards. They match when they show different attributes of the same peg: picture, number, letter, name, or action. Card backs come from the active peg pack when it has one. Game setup lives in Settings, on the menu bar.</p>
       <div class="cards-grid" id="cards-grid"></div>
       <div class="feedback" id="cards-feedback"></div>
@@ -706,7 +727,7 @@ TEMPLATE = r"""<!DOCTYPE html>
 
   <div id="view-numbers" hidden>
     <div class="card">
-      <h2 style="margin-top:0">Number Memorizer</h2>
+      <h2 style="margin-top:0">Numbers</h2>
       <p class="menu-desc">Study a number, then type it from memory. Peg pictures fade away as each digit gets solid. Number setup lives in Settings, on the menu bar.</p>
       <div class="num-list" id="num-list"></div>
       <div class="small-row" style="justify-content:center">
@@ -784,6 +805,79 @@ function load() {
       if (S.perPeg[k]) S.perPeg[k] = d.perPeg[k];
     });
   } catch (e) { /* corrupted storage: start fresh */ }
+}
+// Cumulative learning stats across games (drill progress itself lives
+// in the per-pack save). Persisted separately so a pack switch does
+// not erase board, cards, and numbers totals.
+var STATS = { boardsCompleted: 0, placements: 0,
+  cardsCompleted: 0, pairsFound: 0, numbersBest: 0 };
+function statsKey() { return STORE_KEY + ":stats"; }
+function saveStats() {
+  try { localStorage.setItem(statsKey(), JSON.stringify(STATS)); } catch (e) {}
+}
+function loadStats() {
+  try {
+    var d = JSON.parse(localStorage.getItem(statsKey()) || "null");
+    if (d) ["boardsCompleted", "placements", "cardsCompleted",
+      "pairsFound", "numbersBest"].forEach(function (k) {
+        if (d[k] !== undefined) STATS[k] = d[k];
+      });
+  } catch (e) {}
+}
+loadStats();
+function renderStats() {
+  var body = el("stats-body");
+  if (!body) return;
+  var acc = S.answered ? Math.round(100 * S.correct / S.answered) + "%" : "-";
+  var m = masteredCount();
+  var weak = pegs().filter(function (p) { return !S.perPeg[p[0]].mastered; })
+    .sort(function (a, b) { return S.perPeg[a[0]].streak - S.perPeg[b[0]].streak; })
+    .slice(0, 5);
+  var strip = pegs().map(function (p) {
+    return '<span class="stat-peg' + (S.perPeg[p[0]].mastered ? " on" : "")
+      + '" title="' + p[0] + " " + p[2] + '">' + p[0] + "</span>";
+  }).join("");
+  var boardTotal = B.pegs.length;
+  var boardPct = boardTotal ? Math.round(100 * B.placed / boardTotal) : 0;
+  var cardPairs = C.deck.length / 2;
+  var cardAcc = C.moves ? Math.round(100 * C.matches / C.moves) + "%" : "-";
+  body.innerHTML =
+    '<div class="stats-section"><h4>Peg Drill</h4>'
+    + '<div class="stats-row"><span>Score</span><b>' + S.score + "</b></div>"
+    + '<div class="stats-row"><span>Best streak</span><b>' + S.best + "</b></div>"
+    + '<div class="stats-row"><span>Accuracy</span><b>' + acc + "</b></div>"
+    + '<div class="stats-row"><span>Mastered</span><b>' + m + "/" + pegs().length + "</b></div>"
+    + '<div class="bar"><i style="width:' + (100 * m / pegs().length) + '%"></i></div>'
+    + '<div>' + strip + "</div>"
+    + '<div class="stats-row"><span>Weakest next</span><b>' + (weak.length
+      ? weak.map(function (p) { return p[0] + " " + p[2]; }).join(", ")
+      : "All mastered!") + "</b></div></div>"
+    + '<div class="stats-section"><h4>Peg Board</h4>'
+    + '<div class="stats-row"><span>Boards completed</span><b>' + STATS.boardsCompleted + "</b></div>"
+    + '<div class="stats-row"><span>Total placements</span><b>' + STATS.placements + "</b></div>"
+    + '<div class="stats-row"><span>This board</span><b>' + B.placed + "/" + boardTotal + "</b></div>"
+    + '<div class="bar"><i style="width:' + boardPct + '%"></i></div></div>'
+    + '<div class="stats-section"><h4>Cards</h4>'
+    + '<div class="stats-row"><span>Games completed</span><b>' + STATS.cardsCompleted + "</b></div>"
+    + '<div class="stats-row"><span>Pairs found</span><b>' + STATS.pairsFound + "</b></div>"
+    + '<div class="stats-row"><span>This game</span><b>' + C.matches + "/" + cardPairs + " pairs, " + C.moves + " moves</b></div>"
+    + '<div class="stats-row"><span>This game accuracy</span><b>' + cardAcc + "</b></div></div>"
+    + '<div class="stats-section"><h4>Numbers</h4>'
+    + '<div class="stats-row"><span>Longest list</span><b>' + STATS.numbersBest + "</b></div>"
+    + '<div class="stats-row"><span>Current list</span><b>' + N.list.length + "</b></div>"
+    + '<div class="stats-row"><span>Current streak</span><b>' + N.streak + "</b></div></div>";
+}
+function resetStats() {
+  if (!window.confirm("Reset all stats? Scores, mastered pegs, and game totals will be cleared.")) return;
+  try { localStorage.removeItem(packKey()); } catch (e) {}
+  S.score = 0; S.streak = 0; S.best = 0; S.correct = 0; S.answered = 0;
+  pegs().forEach(function (p) { S.perPeg[p[0]] = { streak: 0, mastered: false }; });
+  STATS.boardsCompleted = 0; STATS.placements = 0;
+  STATS.cardsCompleted = 0; STATS.pairsFound = 0; STATS.numbersBest = 0;
+  saveStats();
+  updateStats();
+  renderStats();
+  if (S.mode === "study") nextStudy(); else newQuestion();
 }
 function el(id) { return document.getElementById(id); }
 function shuffle(a) {
@@ -1140,11 +1234,12 @@ function deletePackById(id) {
 // --- Menu and new games (Peg Board, Memory Cards, Number Memorizer) ---
 var currentView = "menu";
 var trayOpen = false;
+var trayMouseOpened = false;
 var VIEW_NAMES = { menu: "Main Menu", drill: "Peg Drill", board: "Peg Board",
-  cards: "Memory Cards", numbers: "Number Memorizer", reference: "Reference" };
+  cards: "Cards", numbers: "Numbers", reference: "Reference" };
 var TRAY_TITLES = { menu: "App Settings", drill: "Peg Drill Settings",
-  board: "Peg Board Settings", cards: "Memory Cards Settings",
-  numbers: "Number Memorizer Settings", reference: "Reference Settings" };
+  board: "Peg Board Settings", cards: "Cards Settings",
+  numbers: "Numbers Settings", reference: "Reference Settings" };
 function showView(v) {
   currentView = v;
   ["menu", "drill", "board", "cards", "numbers", "reference"].forEach(function (k) {
@@ -1177,14 +1272,24 @@ function resetCurrentGame() {
   else if (currentView === "cards") startCards();
   else if (currentView === "numbers") startNumbers();
 }
+// Triangle, Triangle (reverse) and Circle are sized by peg count;
+// Rectangle keeps Width and Height.
+function syncBoardSizeInputs() {
+  var pegCount = (el("board-shape").value !== "rectangle");
+  el("board-w-label").hidden = pegCount;
+  el("board-h-label").hidden = pegCount;
+  el("board-count-label").hidden = !pegCount;
+}
 function openTray() {
   trayOpen = true;
   el("tray-wrap").classList.add("open");
   el("grab-bar").setAttribute("aria-expanded", "true");
   el("grab-chev").textContent = "▴";
+  renderStats();
 }
 function closeTray() {
   trayOpen = false;
+  trayMouseOpened = false;
   el("tray-wrap").classList.remove("open");
   el("grab-bar").setAttribute("aria-expanded", "false");
   el("grab-chev").textContent = "▾";
@@ -1192,12 +1297,13 @@ function closeTray() {
 function toggleTray() { if (trayOpen) closeTray(); else openTray(); }
 
 // Pure helpers, unit-testable through window.MnemonicDrill.
-function boardCells(shape, w, h) {
+function shapeCells(shape, w, h) {
   var cells = [];
   for (var r = 0; r < h; r++) {
     for (var c = 0; c < w; c++) {
       var ok = true;
       if (shape === "triangle") ok = (c <= r);
+      if (shape === "reverse") ok = (c + r <= w - 1);
       if (shape === "circle") {
         var dx = (c - (w - 1) / 2) / (w / 2);
         var dy = (r - (h - 1) / 2) / (h / 2);
@@ -1206,7 +1312,10 @@ function boardCells(shape, w, h) {
       if (ok) cells.push({ r: r, c: c, label: String.fromCharCode(65 + r) + (c + 1) });
     }
   }
-  return cells.slice(0, 25);
+  return cells;
+}
+function boardCells(shape, w, h) {
+  return shapeCells(shape, w, h).slice(0, 25);
 }
 function genNumber(fmt, rnd) {
   rnd = rnd || Math.random;
@@ -1246,23 +1355,49 @@ function boardPromptType() {
 }
 function startBoard() {
   B.shape = el("board-shape").value;
-  B.w = Math.max(1, Math.min(8, parseInt(el("board-w").value, 10) || 5));
-  B.h = Math.max(1, Math.min(8, parseInt(el("board-h").value, 10) || 4));
-  // A board holds at most 25 pegs (peg 0 is never placed: counting
-  // trains actual objects, starting at 1); trim the height (then
-  // width) so no square is left blank, and show the trimmed size in
-  // the inputs.
-  var trimmed = false;
-  while (B.w * B.h > 25) {
-    if (B.h > 1) B.h--;
-    else B.w--;
-    trimmed = true;
-  }
-  el("board-w").value = String(B.w);
-  el("board-h").value = String(B.h);
   B.mode = el("board-mode").value;
   B.promptType = el("board-prompt").value;
-  B.cells = boardCells(B.shape, B.w, B.h);
+  // A board holds at most 25 pegs (peg 0 is never placed: counting
+  // trains actual objects, starting at 1).
+  var shapeNote = "";
+  if (B.shape === "rectangle") {
+    B.w = Math.max(1, Math.min(8, parseInt(el("board-w").value, 10) || 5));
+    B.h = Math.max(1, Math.min(8, parseInt(el("board-h").value, 10) || 4));
+    // Trim the height (then width) so no square is left blank, and
+    // show the trimmed size in the inputs.
+    var trimmed = false;
+    while (B.w * B.h > 25) {
+      if (B.h > 1) B.h--;
+      else B.w--;
+      trimmed = true;
+    }
+    el("board-w").value = String(B.w);
+    el("board-h").value = String(B.h);
+    if (trimmed) shapeNote = "Board trimmed to fit 25 pegs.";
+    B.cells = boardCells(B.shape, B.w, B.h);
+  } else {
+    // Triangle, Triangle (reverse) and Circle are sized by peg count,
+    // not width and height: pick the square grid whose full shape
+    // holds nearest to the requested count (never more than 25), so
+    // a triangle keeps 1 peg on top and the most on the bottom row,
+    // its reverse keeps 1 on the bottom and the most on top, and a
+    // circle stays round. The actual count is written back.
+    var want = Math.max(1, Math.min(25, parseInt(el("board-count").value, 10) || 20));
+    var best = 1, bestDiff = 1e9;
+    for (var s = 1; s <= 8; s++) {
+      var full = shapeCells(B.shape, s, s).length;
+      if (full > 25) continue;
+      var d = Math.abs(full - want);
+      if (d < bestDiff) { bestDiff = d; best = s; }
+    }
+    B.w = best; B.h = best;
+    B.cells = shapeCells(B.shape, B.w, B.h);
+    el("board-count").value = String(B.cells.length);
+    if (B.cells.length !== want) {
+      var names = { triangle: "Triangle", reverse: "Triangle (reverse)", circle: "Circle" };
+      shapeNote = "Nearest " + (names[B.shape] || B.shape) + " holds " + B.cells.length + " pegs.";
+    }
+  }
   // Fixed placement, never shuffled: pegs 1 to 25 sit in number order,
   // left to right, top to bottom, so a peg always lands in the same
   // square on the same board. Bear (1) is always the first square and
@@ -1274,10 +1409,7 @@ function startBoard() {
     .slice(0, B.cells.length);
   B.remaining = B.pegs.slice();
   B.score = 0; B.placed = 0; B.armed = false; B.peekUntil = 0;
-  el("board-note").textContent = trimmed
-    ? "Board trimmed to fit 25 pegs."
-    : ((B.cells.length < B.w * B.h)
-      ? "This shape holds " + B.cells.length + " pegs." : "");
+  el("board-note").textContent = shapeNote;
   el("board-feedback").innerHTML = "";
   nextBoardPrompt();
   renderBoard();
@@ -1298,8 +1430,9 @@ function renderBoardPrompt() {
   var wrap = el("board-prompt-wrap");
   wrap.innerHTML = "";
   if (!B.current) {
-    wrap.innerHTML = '<div class="feedback"><span class="ok">Board complete!</span> '
-      + B.score + " pegs placed. Tap New board to play again.</div>";
+    wrap.innerHTML = '<div class="board-again"><div class="feedback"><span class="ok">Board complete!</span> '
+      + B.score + ' pegs placed.</div><button type="button" class="bigbtn" id="board-again-btn">Again!</button></div>';
+    el("board-again-btn").addEventListener("click", startBoard);
     return;
   }
   var chip = document.createElement("div");
@@ -1328,6 +1461,7 @@ function boardAttempt(cellIdx) {
     var placedPeg = B.current;
     var placedLabel = B.cells[cellIdx].label;
     B.score++; B.placed++;
+    STATS.placements++; saveStats();
     B.remaining = B.remaining.filter(function (p) { return p[0] !== B.current[0]; });
     playSound(String(B.current[0]));
     el("board-feedback").innerHTML = '<span class="ok">Placed: ' + placedPeg[2]
@@ -1335,7 +1469,7 @@ function boardAttempt(cellIdx) {
     nextBoardPrompt();
     renderBoard();
     updateBoardScore();
-    if (!B.current) playSound("correct");
+    if (!B.current) { STATS.boardsCompleted++; saveStats(); playSound("correct"); }
   } else {
     playSound("wrong");
     if (cellEl) {
@@ -1449,14 +1583,17 @@ function flipCard(i) {
   var prev = C.deck[C.first];
   if (prev.peg[0] === card.peg[0]) {
     prev.matched = true; card.matched = true; C.matches++;
+    STATS.pairsFound++;
     playSound(String(card.peg[0]));
     C.first = -1;
     renderCards();
     updateCardsScore();
     if (C.matches === C.deck.length / 2) {
+      STATS.cardsCompleted++;
       playSound("correct");
       el("cards-feedback").innerHTML = '<span class="ok">You found every pair!</span> Tap New game to play again.';
     }
+    saveStats();
   } else {
     playSound("wrong");
     C.lock = true;
@@ -1478,6 +1615,7 @@ var N = { format: "###-###-####", maxList: 5, need: 3, list: [],
 var CHEERS = ["Nice!", "Peg perfect!", "On fire!", "Locked in!", "Beautiful recall!"];
 function numAdd() {
   N.list.push({ text: genNumber(N.format), ok: 0, fail: 0, last: [] });
+  if (N.list.length > STATS.numbersBest) { STATS.numbersBest = N.list.length; saveStats(); }
 }
 function startNumbers() {
   N.format = el("num-format").value || "###-###-####";
@@ -1703,6 +1841,8 @@ el("ref-zoom-in").addEventListener("click", function () {
 });
 el("ref-zoom-reset").addEventListener("click", function () { R.zoom = 1; applyRefZoom(); });
 el("ref-clear-btn").addEventListener("click", function () { R.selected = {}; renderReference(); });
+el("board-shape").addEventListener("change", syncBoardSizeInputs);
+syncBoardSizeInputs();
 el("board-new-btn").addEventListener("click", startBoard);
 el("board-peek-btn").addEventListener("click", function () {
   B.peekUntil = Date.now() + 3000;
@@ -1738,8 +1878,10 @@ document.addEventListener("click", function (e) {
 (function () {
   var grab = el("grab-bar");
   var startY = 0, dragged = false, suppressClick = false;
+  var hoverTimer = null;
   grab.addEventListener("pointerdown", function (e) {
     startY = e.clientY; dragged = false;
+    trayMouseOpened = (e.pointerType === "mouse");
     try { grab.setPointerCapture(e.pointerId); } catch (err) {}
   });
   grab.addEventListener("pointermove", function (e) {
@@ -1754,7 +1896,38 @@ document.addEventListener("click", function (e) {
     if (suppressClick) { suppressClick = false; return; }
     toggleTray();
   });
+  // A mouse-opened tray slides away once the mouse leaves the panel:
+  // leaving the grab-bar gives a short grace period to reach the
+  // panel, and leaving the panel itself closes at once. Touch and
+  // keyboard opens are unaffected (no hover to lose).
+  grab.addEventListener("mouseleave", function () {
+    if (!trayOpen || !trayMouseOpened) return;
+    if (hoverTimer) clearTimeout(hoverTimer);
+    hoverTimer = setTimeout(function () {
+      if (trayOpen && trayMouseOpened) closeTray();
+    }, 300);
+  });
+  var trayWrap = el("tray-wrap");
+  trayWrap.addEventListener("mouseenter", function () {
+    if (hoverTimer) { clearTimeout(hoverTimer); hoverTimer = null; }
+  });
+  trayWrap.addEventListener("mouseleave", function () {
+    if (hoverTimer) { clearTimeout(hoverTimer); hoverTimer = null; }
+    if (trayOpen && trayMouseOpened) closeTray();
+  });
 })();
+// A click or tap anywhere outside the Settings panel (and its
+// grab-bar, which toggles it) slides the panel away.
+document.addEventListener("click", function (e) {
+  if (!trayOpen) return;
+  var t = e.target;
+  var inside = false, onGrab = false;
+  try {
+    inside = !!(t && t.closest && t.closest("#tray"));
+    onGrab = !!(t && t.closest && t.closest("#grab-bar"));
+  } catch (err) {}
+  if (!inside && !onGrab) closeTray();
+});
 
 function init() {
   // The controls below live inside init, so the top-level public
@@ -2123,9 +2296,10 @@ function init() {
     for (var i = 0; i < tabs.length; i++)
       tabs[i].setAttribute("aria-selected",
         tabs[i].getAttribute("data-tab") === name ? "true" : "false");
-    ["general", "font", "theme", "music"].forEach(function (n) {
+    ["general", "font", "theme", "music", "stats"].forEach(function (n) {
       el("tray-tab-" + n).hidden = (n !== name);
     });
+    if (name === "stats") renderStats();
   }
   (function () {
     var tabs = document.querySelectorAll(".tray-tab");
@@ -2145,6 +2319,8 @@ function init() {
     showStudy();
   });
   el("study-next-btn").addEventListener("click", nextStudy);
+  el("stats-reset-btn").addEventListener("click", resetStats);
+  window.MnemonicDrill.showTrayTab = showTrayTab;
   el("reset-btn").addEventListener("click", function () {
     if (!window.confirm("Reset all progress? Scores and mastered pegs will be cleared.")) return;
     try { localStorage.removeItem(packKey()); } catch (e) {}
@@ -2311,6 +2487,8 @@ window.MnemonicDrill = {
   boardCells: boardCells, genNumber: genNumber,
   digitsOf: digitsOf, weightedPick: weightedPick,
   startBoard: startBoard, startCards: startCards, startNumbers: startNumbers,
+  shapeCells: shapeCells, syncBoardSizeInputs: syncBoardSizeInputs,
+  STATS: STATS, renderStats: renderStats, resetStats: resetStats,
   boardAttempt: boardAttempt, flipCard: flipCard, gradeNumbers: gradeNumbers,
   renderReference: renderReference,
   B: B, C: C, N: N, R: R

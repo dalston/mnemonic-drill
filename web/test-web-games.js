@@ -226,7 +226,7 @@ function eq(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   // icon buttons, tabs, themes, fonts, keyboard
   // 1. Spatial prompts only ever ask for pegs that have a square.
   let boardBad = 0;
-  ["rectangle", "triangle", "circle"].forEach((shape) => {
+  ["rectangle", "triangle", "reverse", "circle"].forEach((shape) => {
     for (let w = 1; w <= 8; w++) {
       for (let h = 1; h <= 8; h++) {
         getEl("board-shape").value = shape;
@@ -323,7 +323,7 @@ function eq(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   getEl("cards-rows").value = "2";
   getEl("cards-cols").value = "2";
   M.handleKey("3", null);
-  check("key 3 opens Memory Cards", M.view() === "cards");
+  check("key 3 opens Cards", M.view() === "cards");
   getEl("games-drop").hidden = true;
   M.handleKey("Escape", null);
   check("Escape backs out to the menu", M.view() === "menu");
@@ -447,6 +447,115 @@ function eq(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   M.resetCurrentGame();
   check("numbers reset restarts the list with the same format",
     M.N.list.length === 1 && M.N.format === "###-##");
+
+  // Game names: Peg Drill, Peg Board, Cards, Numbers
+  check("Games menu uses the four game names",
+    html.indexOf('data-game="drill">Peg Drill</button>') !== -1 &&
+    html.indexOf('data-game="board">Peg Board</button>') !== -1 &&
+    html.indexOf('data-game="cards">Cards</button>') !== -1 &&
+    html.indexOf('data-game="numbers">Numbers</button>') !== -1);
+  M.showView("cards");
+  check("Cards view name follows the new name", getEl("view-name").textContent === "Cards");
+  M.showView("numbers");
+  check("Numbers view name follows the new name", getEl("view-name").textContent === "Numbers");
+
+  // Peg Board: prompt becomes an Again! button on completion
+  getEl("board-shape").value = "rectangle";
+  getEl("board-w").value = "2";
+  getEl("board-h").value = "2";
+  getEl("board-mode").value = "place";
+  getEl("board-prompt").value = "number";
+  M.showView("board");
+  M.startBoard();
+  const bc0 = M.STATS.boardsCompleted, pl0 = M.STATS.placements;
+  while (M.B.current) {
+    const bi = M.B.pegs.findIndex((p) => p[0] === M.B.current[0]);
+    M.boardAttempt(bi);
+  }
+  check("completed board prompt becomes an Again! button",
+    getEl("board-prompt-wrap").innerHTML.indexOf("Again!") !== -1 &&
+    getEl("board-prompt-wrap").innerHTML.indexOf("board-again-btn") !== -1);
+  check("board completion counts once",
+    M.STATS.boardsCompleted === bc0 + 1 && M.STATS.placements === pl0 + 4);
+
+  // Peg Count sizing for Triangle, Triangle (reverse), Circle
+  [["triangle", 10, 10], ["triangle", 12, 10], ["reverse", 10, 10], ["reverse", 12, 10],
+   ["circle", 20, 21], ["circle", 25, 21], ["circle", 5, 4], ["circle", 9, 9]].forEach((t) => {
+    getEl("board-shape").value = t[0];
+    getEl("board-count").value = String(t[1]);
+    M.startBoard();
+    const rows = {};
+    M.B.cells.forEach((c) => { rows[c.r] = (rows[c.r] || 0) + 1; });
+    const rs = Object.keys(rows).map((k) => rows[k]);
+    const maxRow = Math.max.apply(null, rs);
+    let shapeOk = M.B.cells.length === t[2] &&
+      getEl("board-count").value === String(t[2]) &&
+      M.B.pegs.length === M.B.cells.length &&
+      M.B.pegs.every((p, i) => p[0] === i + 1);
+    if (t[0] === "triangle") shapeOk = shapeOk && rows[0] === 1 && rs[rs.length - 1] === maxRow;
+    if (t[0] === "reverse") shapeOk = shapeOk && rows[0] === maxRow && rs[rs.length - 1] === 1;
+    check("peg count " + t[0] + " want " + t[1] + " gives " + t[2], shapeOk,
+      M.B.cells.length + " cells");
+  });
+  getEl("board-shape").value = "triangle";
+  M.syncBoardSizeInputs();
+  check("triangle hides Width/Height and shows Peg Count",
+    getEl("board-w-label").hidden === true && getEl("board-h-label").hidden === true &&
+    getEl("board-count-label").hidden === false);
+  getEl("board-shape").value = "rectangle";
+  M.syncBoardSizeInputs();
+  check("rectangle shows Width/Height and hides Peg Count",
+    getEl("board-w-label").hidden === false && getEl("board-h-label").hidden === false &&
+    getEl("board-count-label").hidden === true);
+
+  // Cards completion counters
+  getEl("cards-rows").value = "2";
+  getEl("cards-cols").value = "2";
+  M.showView("cards");
+  M.startCards();
+  const pf0 = M.STATS.pairsFound, cc0 = M.STATS.cardsCompleted;
+  const byPeg = {};
+  M.C.deck.forEach((card, i) => {
+    (byPeg[card.peg[0]] = byPeg[card.peg[0]] || []).push(i);
+  });
+  Object.keys(byPeg).forEach((k) => { M.flipCard(byPeg[k][0]); M.flipCard(byPeg[k][1]); });
+  check("cards completion counts a game and its pairs",
+    M.STATS.cardsCompleted === cc0 + 1 && M.STATS.pairsFound === pf0 + 2);
+
+  // Numbers best tracks the longest list (grew to 2 in earlier tests)
+  check("numbers best tracks the longest list", M.STATS.numbersBest === 2);
+
+  // Stats tab in Settings
+  check("Stats tab exists in the Settings tabs",
+    html.indexOf('data-tab="stats">Stats</button>') !== -1 &&
+    html.indexOf('id="tray-tab-stats"') !== -1);
+  check("Reset Stats sits top-right of the Stats tab",
+    html.indexOf('id="tray-tab-stats"') < html.indexOf('class="stats-title"') &&
+    html.indexOf('class="stats-title"') < html.indexOf('id="stats-reset-btn"'));
+  M.renderStats();
+  check("stats render covers all four games",
+    getEl("stats-body").innerHTML.indexOf("Peg Drill") !== -1 &&
+    getEl("stats-body").innerHTML.indexOf("Peg Board") !== -1 &&
+    getEl("stats-body").innerHTML.indexOf("Cards") !== -1 &&
+    getEl("stats-body").innerHTML.indexOf("Numbers") !== -1);
+  check("stats render shows mastery as a strip",
+    getEl("stats-body").innerHTML.indexOf("stat-peg") !== -1);
+  M.showTrayTab("stats");
+  check("Stats tab shows and hides the other tabs",
+    getEl("tray-tab-stats").hidden === false && getEl("tray-tab-general").hidden === true);
+  M.showTrayTab("general");
+  check("back to General hides Stats",
+    getEl("tray-tab-stats").hidden === true && getEl("tray-tab-general").hidden === false);
+
+  // Reset Stats zeroes everything (last: it wipes the counters above)
+  M.setMode("num-pic");
+  M.S.score = 5; M.S.best = 9;
+  M.S.perPeg[2].mastered = true;
+  M.resetStats();
+  check("Reset Stats zeroes stats, scores, and mastery",
+    M.STATS.boardsCompleted === 0 && M.STATS.placements === 0 &&
+    M.STATS.cardsCompleted === 0 && M.STATS.pairsFound === 0 && M.STATS.numbersBest === 0 &&
+    M.S.score === 0 && M.S.best === 0 && M.S.perPeg[2].mastered === false);
 
   console.log(failures === 0 ? "ALL CHECKS PASSED" : failures + " FAILURES");
   process.exit(failures === 0 ? 0 : 1);
