@@ -1478,53 +1478,53 @@ function startBoard() {
     el("board-h").value = String(B.h);
   } else {
     // Every other shape is sized by peg count, not width and height:
-    // pick the grid whose shape holds nearest to the requested count
-    // (never more than 25), so a triangle keeps 1 peg on top and the
-    // most on the bottom row, its reverse keeps 1 on the bottom and
-    // the most on top, and a circle stays round. Hollow shapes run
-    // clockwise from the left side. The actual count is written back.
+    // Peg Count is a hard ceiling, so the board takes the largest
+    // shape at or under the requested count, never more stations
+    // than pegs. A triangle keeps 1 peg on top and the most on the
+    // bottom row, its reverse keeps 1 on the bottom and the most on
+    // top, and a circle stays round. Hollow shapes run clockwise
+    // from the left side. The actual count is written back.
     var want = Math.max(1, Math.min(25, parseInt(el("board-count").value, 10) || 20));
     var names = { triangle: "Triangle", reverse: "Triangle (reverse)", circle: "Circle",
       htriangle: "Hollow triangle", hcircle: "Hollow circle", hoval: "Hollow oval" };
     if (B.shape === "htriangle" || B.shape === "hcircle") {
-      var best = 1, bestDiff = 1e9;
+      var best = 1, bestCount = 0;
       for (var s = 1; s <= 8; s++) {
         var cells = (B.shape === "htriangle")
           ? hollowCells("triangle", s, s, trianglePerimeterOrder)
           : hollowCells("circle", s, s, angleOrder);
-        if (cells.length > 25 || cells.length === 0) continue;
-        var d = Math.abs(cells.length - want);
-        if (d < bestDiff) { bestDiff = d; best = s; B.cells = cells; }
+        if (cells.length > want || cells.length === 0) continue;
+        if (cells.length > bestCount) { bestCount = cells.length; best = s; B.cells = cells; }
       }
       B.w = best; B.h = best;
     } else if (B.shape === "hoval") {
       // An oval needs width and height, so search every landscape
-      // and portrait pair: nearest count wins, then the most
-      // square-like shape, then landscape.
+      // and portrait pair: largest count at or under the request
+      // wins, then the most square-like shape, then landscape.
       var bestScore = null;
       for (var w = 1; w <= 8; w++) for (var h = 1; h <= 8; h++) {
         if (w === h) continue;
         var cells = hollowCells("circle", w, h, angleOrder);
-        if (cells.length > 25 || cells.length === 0) continue;
-        var score = [Math.abs(cells.length - want), Math.abs(w - h), w < h ? 1 : 0, w * h, w];
+        if (cells.length > want || cells.length === 0) continue;
+        var score = [-cells.length, Math.abs(w - h), w < h ? 1 : 0, w * h, w];
         if (!bestScore || scoreLess(score, bestScore)) {
           bestScore = score; B.w = w; B.h = h; B.cells = cells;
         }
       }
     } else {
-      var best = 1, bestDiff = 1e9;
+      var best = 1, bestFull = 0;
       for (var s = 1; s <= 8; s++) {
         var full = shapeCells(B.shape, s, s).length;
-        if (full > 25) continue;
-        var d = Math.abs(full - want);
-        if (d < bestDiff) { bestDiff = d; best = s; }
+        if (full > want) continue;
+        if (full > bestFull) { bestFull = full; best = s; }
       }
       B.w = best; B.h = best;
       B.cells = shapeCells(B.shape, B.w, B.h);
     }
     el("board-count").value = String(B.cells.length);
     if (B.cells.length !== want) {
-      shapeNote = "Nearest " + (names[B.shape] || B.shape) + " holds " + B.cells.length + " pegs.";
+      shapeNote = "Largest " + (names[B.shape] || B.shape) + " within " + want
+        + " pegs holds " + B.cells.length + " pegs.";
     }
   }
   // Fixed placement, never shuffled: pegs 1 to 25 sit in the board's

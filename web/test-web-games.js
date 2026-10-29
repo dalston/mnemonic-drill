@@ -480,7 +480,7 @@ function eq(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
 
   // Peg Count sizing for Triangle, Triangle (reverse), Circle
   [["triangle", 10, 10], ["triangle", 12, 10], ["reverse", 10, 10], ["reverse", 12, 10],
-   ["circle", 20, 21], ["circle", 25, 21], ["circle", 5, 4], ["circle", 9, 9]].forEach((t) => {
+   ["circle", 20, 12], ["circle", 25, 21], ["circle", 5, 4], ["circle", 9, 9]].forEach((t) => {
     getEl("board-shape").value = t[0];
     getEl("board-count").value = String(t[1]);
     M.startBoard();
@@ -599,6 +599,20 @@ function eq(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   check("hollow oval prefers a square-like landscape and starts on the left",
     M.B.w === 6 && M.B.h === 4 && M.B.cells.length === 12 &&
     M.B.cells[0].r === 1 && M.B.cells[0].c === 0);
+  // Peg Count is a hard ceiling: never more stations than pegs
+  [["triangle", 13, 10], ["circle", 13, 12], ["hcircle", 13, 12]].forEach((t) => {
+    getEl("board-shape").value = t[0];
+    getEl("board-count").value = String(t[1]);
+    M.startBoard();
+    check("peg count ceiling " + t[0] + " want " + t[1] + " gives " + t[2],
+      M.B.cells.length === t[2] && getEl("board-count").value === String(t[2]) &&
+      M.B.cells.length <= t[1]);
+  });
+  getEl("board-shape").value = "triangle";
+  getEl("board-count").value = "13";
+  M.startBoard();
+  check("ceiling note names the largest shape within the count",
+    getEl("board-note").textContent === "Largest Triangle within 13 pegs holds 10 pegs.");
   getEl("board-shape").value = "hrect";
   M.syncBoardSizeInputs();
   check("hollow rectangle keeps Width/Height",
