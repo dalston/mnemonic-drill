@@ -362,6 +362,92 @@ function eq(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
     html.indexOf("@media (min-width: 1000px)") !== -1 &&
     html.indexOf("main { max-width: 680px; }") !== -1);
 
+  // Reset Drill button: middle of the menu bar, only during games
+  check("exactly one Reset Drill button (distinct from the tray Reset progress button)",
+    html.split('id="game-reset-btn"').length - 1 === 1 &&
+    html.split('id="reset-btn"').length - 1 === 1);
+  check("Reset Drill sits in the middle of the menu bar",
+    html.indexOf('id="view-name"') < html.indexOf('id="game-reset-btn"') &&
+    html.indexOf('id="game-reset-btn"') < html.indexOf('id="games-btn"') &&
+    html.split('class="topbar-spacer"').length - 1 === 2);
+  M.showView("menu");
+  check("Reset Drill hides on the main menu", getEl("game-reset-btn").hidden === true);
+  M.showView("reference");
+  check("Reset Drill hides on Peg Reference (not a game)", getEl("game-reset-btn").hidden === true);
+  M.showView("drill");
+  check("Reset Drill shows during a game", getEl("game-reset-btn").hidden === false);
+  M.showView("menu");
+  M.resetCurrentGame();
+  check("reset outside a game is a safe no-op", M.view() === "menu");
+
+  // Drill reset: session counters zero, best streak and mastery kept
+  M.showView("drill");
+  M.setMode("num-pic");
+  M.S.score = 4; M.S.streak = 3; M.S.correct = 4; M.S.answered = 5; M.S.best = 7;
+  M.S.perPeg[1].mastered = true;
+  M.resetCurrentGame();
+  check("drill reset zeroes the session counters",
+    M.S.score === 0 && M.S.streak === 0 && M.S.correct === 0 && M.S.answered === 0);
+  check("drill reset deals a fresh question",
+    M.S.current !== null && M.S.current.answered === false);
+  check("drill reset keeps best streak and mastery",
+    M.S.best === 7 && M.S.perPeg[1].mastered === true);
+  M.S.perPeg[1].mastered = false;
+  M.setMode("study");
+  M.S.score = 2;
+  M.resetCurrentGame();
+  check("study reset zeroes counters and shows a study peg",
+    M.S.score === 0 && M.S.studyPeg !== null && M.S.studyFlipped === false);
+  M.setMode("num-pic");
+
+  // Board reset: placements cleared, board settings kept
+  getEl("board-shape").value = "rectangle";
+  getEl("board-w").value = "5";
+  getEl("board-h").value = "4";
+  getEl("board-mode").value = "place";
+  getEl("board-prompt").value = "number";
+  M.showView("board");
+  M.startBoard();
+  const bIdx = M.B.pegs.findIndex((p) => p[0] === M.B.current[0]);
+  M.boardAttempt(bIdx);
+  check("board setup places one peg", M.B.placed === 1);
+  M.resetCurrentGame();
+  check("board reset clears placements but keeps the board settings",
+    M.B.placed === 0 && M.B.remaining.length === 20 && M.B.w === 5 && M.B.h === 4);
+
+  // Cards reset: matches cleared, fresh face-down deck
+  getEl("cards-rows").value = "2";
+  getEl("cards-cols").value = "2";
+  M.showView("cards");
+  M.startCards();
+  const cp = {};
+  let ca = -1, cb = -1;
+  M.C.deck.forEach((card, i) => {
+    if (cp[card.peg[0]] === undefined) cp[card.peg[0]] = i;
+    else { ca = cp[card.peg[0]]; cb = i; }
+  });
+  M.flipCard(ca);
+  M.flipCard(cb);
+  M.resetCurrentGame();
+  check("cards reset clears matches and deals a fresh face-down deck",
+    M.C.matches === 0 && M.C.moves === 0 &&
+    M.C.deck.length === 4 && M.C.deck.every((c) => !c.up && !c.matched));
+
+  // Numbers reset: list restarts, format kept
+  getEl("num-format").value = "###-##";
+  getEl("num-max").value = "5";
+  getEl("num-need").value = "3";
+  getEl("num-above").checked = true;
+  getEl("num-below").checked = true;
+  M.showView("numbers");
+  M.startNumbers();
+  M.N.phase = "test";
+  M.gradeNumbers();
+  check("numbers setup grows the list", M.N.list.length === 2);
+  M.resetCurrentGame();
+  check("numbers reset restarts the list with the same format",
+    M.N.list.length === 1 && M.N.format === "###-##");
+
   console.log(failures === 0 ? "ALL CHECKS PASSED" : failures + " FAILURES");
   process.exit(failures === 0 ? 0 : 1);
 })().catch((e) => { console.error("HARNESS ERROR", e); process.exit(2); });

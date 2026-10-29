@@ -451,6 +451,8 @@ TEMPLATE = r"""<!DOCTYPE html>
       <div class="brand">MNEMONIC <span>DRILL</span></div>
       <div class="view-name" id="view-name">Main Menu</div>
       <div class="topbar-spacer"></div>
+      <button class="bar-btn" id="game-reset-btn" hidden aria-label="Reset current game" title="Reset current game">Reset Drill</button>
+      <div class="topbar-spacer"></div>
       <div class="games-wrap">
         <button class="bar-btn" id="games-btn" aria-haspopup="true" aria-expanded="false">Games &#9662;</button>
         <div class="games-drop" id="games-drop" hidden>
@@ -1150,6 +1152,7 @@ function showView(v) {
   });
   el("view-name").textContent = VIEW_NAMES[v] || v;
   el("back-btn").hidden = (v === "menu");
+  el("game-reset-btn").hidden = !(v === "drill" || v === "board" || v === "cards" || v === "numbers");
   ["app", "drill", "board", "cards", "numbers", "reference"].forEach(function (k) {
     el("tray-" + k).hidden = ((v === "menu" ? "app" : v) !== k);
   });
@@ -1157,6 +1160,22 @@ function showView(v) {
   closeTray();
   el("games-drop").hidden = true;
   el("games-btn").setAttribute("aria-expanded", "false");
+}
+// Reset Drill: restart the game on screen from its initial state,
+// keeping the current game settings (drill mode, board shape/size,
+// cards grid, number format). Drill session counters reset; the
+// best streak and per-peg mastery are records, so they are kept.
+function resetCurrentGame() {
+  if (currentView === "drill") {
+    S.score = 0; S.streak = 0; S.correct = 0; S.answered = 0;
+    if (S.mode === "study") { S.studyPeg = null; nextStudy(); }
+    else newQuestion();
+    updateStats();
+    save();
+  }
+  else if (currentView === "board") startBoard();
+  else if (currentView === "cards") startCards();
+  else if (currentView === "numbers") startNumbers();
 }
 function openTray() {
   trayOpen = true;
@@ -1700,6 +1719,7 @@ el("num-show-btn").addEventListener("click", function () {
   renderNumbers();
 });
 el("back-btn").addEventListener("click", function () { showView("menu"); });
+el("game-reset-btn").addEventListener("click", resetCurrentGame);
 el("games-btn").addEventListener("click", function () {
   var drop = el("games-drop");
   var willOpen = drop.hidden;
@@ -2285,6 +2305,7 @@ window.MnemonicDrill = {
   importPackData: importPackData, deletePackById: deletePackById,
   packStore: packStore, BUILTIN_PACK: BUILTIN_PACK,
   showView: showView, toggleTray: toggleTray,
+  resetCurrentGame: resetCurrentGame,
   trayOpen: function () { return trayOpen; },
   view: function () { return currentView; },
   boardCells: boardCells, genNumber: genNumber,
