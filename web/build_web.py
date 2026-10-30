@@ -527,6 +527,7 @@ TEMPLATE = r"""<!DOCTYPE html>
       <button class="bar-btn icon-btn" id="music-btn" aria-label="Toggle soundtrack" aria-pressed="false" title="Soundtrack">&#127925;</button>
       <button class="bar-btn icon-btn" id="sound-btn" aria-label="Toggle sound" aria-pressed="true" title="Sound">&#128266;</button>
       <button class="bar-btn icon-btn" id="fullscreen-btn" aria-label="Toggle fullscreen" aria-pressed="false" title="Fullscreen">&#9974;</button>
+      <button class="bar-btn icon-btn" id="settings-btn" aria-label="Toggle settings" aria-pressed="false" title="Settings">&#9881;</button>
       <button class="bar-btn icon-btn" id="bar-collapse-btn" aria-label="Slide menu bar away" title="Slide menu bar away">&#9650;</button>
       <button class="bar-btn icon-btn" id="bar-dock-btn" hidden aria-label="Dock menu bar" title="Dock menu bar">&#128204;</button>
     </div>
@@ -1342,6 +1343,7 @@ function openTray() {
   el("tray-wrap").classList.add("open");
   el("grab-bar").setAttribute("aria-expanded", "true");
   el("grab-chev").textContent = "▴";
+  el("settings-btn").setAttribute("aria-pressed", "true");
   renderStats();
 }
 function closeTray() {
@@ -1350,6 +1352,7 @@ function closeTray() {
   el("tray-wrap").classList.remove("open");
   el("grab-bar").setAttribute("aria-expanded", "false");
   el("grab-chev").textContent = "▾";
+  el("settings-btn").setAttribute("aria-pressed", "false");
 }
 function toggleTray() { if (trayOpen) closeTray(); else openTray(); }
 
@@ -2143,8 +2146,15 @@ document.addEventListener("click", function (e) {
     if (dy > 28) { dragged = true; openTray(); }
     else if (dy < -28) { dragged = true; closeTray(); }
   });
+  // Tap fallback: some phone browsers swallow the click after a
+  // pointer-captured tap, so toggle on pointerup when the pointer
+  // did not drag, and let the click handler stand down afterwards.
+  // Every tap still toggles exactly once, whether or not its click
+  // arrives; drags keep their drag behavior and suppress the click.
   grab.addEventListener("pointerup", function () {
-    if (dragged) suppressClick = true;
+    if (dragged) { suppressClick = true; return; }
+    suppressClick = true;
+    toggleTray();
   });
   grab.addEventListener("click", function () {
     if (suppressClick) { suppressClick = false; return; }
@@ -2243,6 +2253,7 @@ function init() {
   window.MnemonicDrill.showBar = showBar;
   window.MnemonicDrill.dockBar = dockBar;
   el("bar-collapse-btn").addEventListener("click", collapseBar);
+  el("settings-btn").addEventListener("click", toggleTray);
   el("bar-dock-btn").addEventListener("click", dockBar);
   if (window.addEventListener) {
     var refitBoard = function () { if (currentView === "board") fitBoard(); };
