@@ -34,6 +34,7 @@ global.document = {
   createElement: (tag) => makeEl(tag),
   querySelectorAll: () => [],
   addEventListener() {},
+  body: makeEl("body"),
 };
 const store = {};
 global.localStorage = {
@@ -649,6 +650,48 @@ function eq(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
     html.slice(bri, bri + 500).indexOf("min-width: 0") !== -1);
   check("Reset Drill becomes an icon on phones",
     html.indexOf("game-reset-btn::after") !== -1);
+
+  // Peg Board fits the screen: portrait phone, 360x667
+  global.window.innerWidth = 360;
+  global.window.innerHeight = 667;
+  getEl("view-board").clientWidth = 338;
+  getEl("topbar").offsetHeight = 70;
+  getEl("board-prompt-wrap").offsetHeight = 190;
+  getEl("board-note").offsetHeight = 20;
+  getEl("board-shape").value = "rectangle";
+  getEl("board-w").value = "5";
+  getEl("board-h").value = "4";
+  getEl("board-mode").value = "place";
+  getEl("board-prompt").value = "number";
+  M.startBoard();
+  check("board fits the phone width on a 5x4 board",
+    getEl("board-grid").style.width === "274px" &&
+    getEl("board-grid").style.height === "219px");
+  M.B.w = 5; M.B.h = 7;
+  M.B.cells = new Array(20).fill(0).map((_, i) => ({ r: 0, c: i }));
+  M.fitBoard();
+  check("a tall board is capped by the height left, not the width",
+    getEl("board-grid").style.width === "242px" &&
+    getEl("board-grid").style.height === "338px");
+  M.collapseBar();
+  check("sliding the bar away frees room for a bigger board",
+    getEl("board-grid").style.width === "272px" &&
+    getEl("board-grid").style.height === "380px");
+  check("collapse leaves only the pull tab state",
+    global.document.body.classList.contains("bar-freed") &&
+    !global.document.body.classList.contains("bar-shown") &&
+    getEl("bar-dock-btn").hidden === false &&
+    getEl("bar-tab").hidden === false);
+  M.showBar();
+  check("pulling the tab shows the bar again",
+    global.document.body.classList.contains("bar-shown") &&
+    getEl("board-grid").style.width === "242px");
+  M.dockBar();
+  check("docking restores the normal bar",
+    !global.document.body.classList.contains("bar-freed") &&
+    !global.document.body.classList.contains("bar-shown") &&
+    getEl("bar-dock-btn").hidden === true &&
+    getEl("bar-tab").hidden === true);
 
   console.log(failures === 0 ? "ALL CHECKS PASSED" : failures + " FAILURES");
   process.exit(failures === 0 ? 0 : 1);

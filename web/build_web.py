@@ -220,7 +220,7 @@ TEMPLATE = r"""<!DOCTYPE html>
   .small-row input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent); }
   /* Peg Board: battleship grid on dark water. */
   .board-wrap { background: #0b2a5b; border-radius: 16px; padding: 12px; margin-bottom: 12px; }
-  .board-grid { display: grid; gap: 6px; }
+  .board-grid { display: grid; gap: 6px; margin: 0 auto; }
   .board-cell {
     position: relative; overflow: hidden;
     aspect-ratio: 1; border-radius: 8px; border: 2px solid #3b82f6;
@@ -329,6 +329,7 @@ TEMPLATE = r"""<!DOCTYPE html>
   /* Command bar, Games menu, grab-bar, sliding Settings tray. */
   .topbar {
     position: sticky; top: 12px; z-index: 50;
+    transition: transform .25s ease-out;
     width: 94%; margin: 12px auto 0;
     background: linear-gradient(180deg, var(--card), var(--bg));
     border: 1px solid var(--border); border-top: 3px solid var(--accent);
@@ -402,6 +403,27 @@ TEMPLATE = r"""<!DOCTYPE html>
     transition: opacity .18s ease-out, transform .18s ease-out;
   }
   .tray-wrap.open { opacity: 1; transform: none; pointer-events: auto; }
+  /* Collapsible menu bar: the bar slides almost off the screen,
+     leaving only a pull tab, so the game gets the room. Pulling
+     the tab down slides the bar back into view over the game,
+     like the Settings panel; Dock pins it back in place. */
+  .bar-tab { display: none; }
+  body.bar-freed .bar-tab {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 200px; height: 28px; margin: 0 auto;
+    background: var(--card); border: 1px solid var(--border); border-top: none;
+    color: var(--muted); cursor: pointer;
+    font-family: Consolas, "Lucida Console", monospace; font-size: .75em;
+    letter-spacing: .18em; text-transform: uppercase;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 10px 100%);
+    touch-action: none; -webkit-tap-highlight-color: transparent;
+  }
+  body.bar-freed .topbar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 80; margin-top: 0;
+    transform: translateY(calc(-100% + 28px));
+  }
+  body.bar-freed.bar-shown .topbar { transform: translateY(0); }
+  body.bar-freed main { padding-top: 28px; }
   .tray-inner { overflow: hidden; min-height: 0; }
   .tray {
     background: var(--card); border: 1px solid var(--border);
@@ -466,13 +488,24 @@ TEMPLATE = r"""<!DOCTYPE html>
     .card { padding: 12px; }
     .choices { gap: 8px; }
     .board-cell .coord { font-size: .65rem; }
+    /* A smaller prompt chip on phones leaves room for the board
+       itself, so the whole board fits the screen. */
+    .prompt-chip img { width: 120px; height: 120px; }
+    #board-prompt-wrap { min-height: 190px; }
+  }
+  /* Short landscape screens (a phone turned sideways): shrink the
+     prompt further and let the board take what height is left. */
+  @media (orientation: landscape) and (max-height: 500px) {
+    #board-prompt-wrap { min-height: 140px; }
+    .prompt-chip { padding: 8px 12px; font-size: 1.1rem; }
+    .prompt-chip img { width: 96px; height: 96px; }
   }
 </style>
 </head>
 <body>
 <main>
-  <header class="topbar">
-    <div class="topbar-row">
+  <header class="topbar" id="topbar">
+    <div class="topbar-row" id="topbar-row">
       <button class="bar-btn" id="back-btn" hidden aria-label="Back to main menu" title="Back to menu">&larr;</button>
       <div class="brand">MNEMONIC <span>DRILL</span></div>
       <div class="view-name" id="view-name">Main Menu</div>
@@ -493,10 +526,13 @@ TEMPLATE = r"""<!DOCTYPE html>
       <button class="bar-btn icon-btn" id="music-btn" aria-label="Toggle soundtrack" aria-pressed="false" title="Soundtrack">&#127925;</button>
       <button class="bar-btn icon-btn" id="sound-btn" aria-label="Toggle sound" aria-pressed="true" title="Sound">&#128266;</button>
       <button class="bar-btn icon-btn" id="fullscreen-btn" aria-label="Toggle fullscreen" aria-pressed="false" title="Fullscreen">&#9974;</button>
+      <button class="bar-btn icon-btn" id="bar-collapse-btn" aria-label="Slide menu bar away" title="Slide menu bar away">&#9650;</button>
+      <button class="bar-btn icon-btn" id="bar-dock-btn" hidden aria-label="Dock menu bar" title="Dock menu bar">&#128204;</button>
     </div>
     <button class="grab-bar" id="grab-bar" aria-expanded="false" aria-controls="tray" title="Settings">
       <span class="grip"></span><span>Settings</span><span id="grab-chev">&#9662;</span>
     </button>
+    <button class="bar-tab" id="bar-tab" hidden aria-label="Show menu bar" title="Show menu bar"><span id="bar-tab-label">&#9660; Menu</span></button>
     <div class="tray-wrap" id="tray-wrap">
       <div class="tray-inner">
         <div class="tray" id="tray">
@@ -1551,6 +1587,7 @@ function startBoard() {
   nextBoardPrompt();
   renderBoard();
   updateBoardScore();
+  fitBoard();
 }
 function nextBoardPrompt() {
   // Prompts come only from pegs that have a square on this board:
@@ -1650,6 +1687,69 @@ function renderBoard() {
 }
 function updateBoardScore() {
   el("board-score").textContent = "Placed " + B.placed + "/" + B.pegs.length + " - score " + B.score;
+}
+// Peg Board sizing: the whole board fits the screen, portrait or
+// landscape, so every station is reachable without scrolling or
+// zooming. The board takes the smaller of the width available and
+// the width that fits the height left after the bar, the prompt,
+// the feedback line, and the note; the heading and description
+// above scroll off if needed. Runs on board start, on resize and
+// orientation change, and whenever the menu bar slides.
+function fitBoard() {
+  if (!B.cells || !B.cells.length || !B.w || !B.h) return;
+  var vw = window.innerWidth || 0;
+  var vh = window.innerHeight || 0;
+  if (!vw || !vh) return;
+  var grid = el("board-grid");
+  var view = el("view-board");
+  var availW = ((view && view.clientWidth) || Math.floor(vw * 0.94)) - 64;
+  if (availW < 120) availW = 120;
+  var body = document.body;
+  var freed = !!(body && body.classList && body.classList.contains("bar-freed"));
+  var shown = !!(body && body.classList && body.classList.contains("bar-shown"));
+  var headerH = (freed && !shown) ? 28
+    : ((el("topbar") && el("topbar").offsetHeight) || 70);
+  var promptH = (el("board-prompt-wrap") && el("board-prompt-wrap").offsetHeight) || 236;
+  var feedH = (el("board-feedback") && el("board-feedback").offsetHeight) || 0;
+  var noteH = (el("board-note") && el("board-note").offsetHeight) || 20;
+  var availH = vh - headerH - promptH - feedH - noteH - 48;
+  if (availH < 120) availH = 120;
+  var w = Math.min(availW, Math.floor(availH * B.w / B.h));
+  grid.style.width = w + "px";
+  grid.style.height = Math.floor(w * B.h / B.w) + "px";
+}
+// Collapsible menu bar: collapseBar slides the bar almost off the
+// screen, leaving only its pull tab; showBar slides it back down
+// over the game, like the Settings panel; dockBar pins it back in
+// its normal place. The tray closes on collapse so it never hangs
+// off-screen, and the board refits to the freed space.
+function collapseBar() {
+  closeTray();
+  el("games-drop").hidden = true;
+  el("games-btn").setAttribute("aria-expanded", "false");
+  document.body.classList.add("bar-freed");
+  document.body.classList.remove("bar-shown");
+  el("bar-dock-btn").hidden = false;
+  el("bar-tab").hidden = false;
+  el("bar-tab-label").innerHTML = "&#9660; Menu";
+  fitBoard();
+  setTimeout(fitBoard, 300);
+}
+function showBar() {
+  document.body.classList.add("bar-freed");
+  document.body.classList.add("bar-shown");
+  el("bar-tab-label").innerHTML = "&#9650; Menu";
+  fitBoard();
+  setTimeout(fitBoard, 300);
+}
+function dockBar() {
+  closeTray();
+  document.body.classList.remove("bar-freed");
+  document.body.classList.remove("bar-shown");
+  el("bar-dock-btn").hidden = true;
+  el("bar-tab").hidden = true;
+  fitBoard();
+  setTimeout(fitBoard, 300);
 }
 
 // --- Memory Cards ---
@@ -2053,6 +2153,46 @@ document.addEventListener("click", function (e) {
     if (trayOpen && trayMouseOpened) closeTray();
   });
 })();
+// The menu bar's pull tab: tap toggles the bar, dragging it down
+// slides the bar into view and dragging it up slides it away,
+// mirroring the Settings grab-bar.
+(function () {
+  var tab = el("bar-tab");
+  var startY = 0, dragged = false, suppressClick = false;
+  tab.addEventListener("pointerdown", function (e) {
+    startY = e.clientY; dragged = false;
+    try { tab.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  tab.addEventListener("pointermove", function (e) {
+    var dy = e.clientY - startY;
+    if (dy > 28) { dragged = true; showBar(); }
+    else if (dy < -28) { dragged = true; collapseBar(); }
+  });
+  tab.addEventListener("pointerup", function () {
+    if (dragged) suppressClick = true;
+  });
+  tab.addEventListener("click", function () {
+    if (suppressClick) { suppressClick = false; return; }
+    if (document.body.classList.contains("bar-shown")) collapseBar();
+    else showBar();
+  });
+})();
+// Dragging the bar itself upward slides it away (buttons are
+// excluded, so taps still work). Touch scrolling keeps working
+// because the row never captures the pointer.
+(function () {
+  var row = el("topbar-row");
+  var startY = 0;
+  row.addEventListener("pointerdown", function (e) {
+    if (e.target && e.target.closest && e.target.closest("button")) return;
+    startY = e.clientY;
+  });
+  row.addEventListener("pointermove", function (e) {
+    if (!startY) return;
+    if (e.clientY - startY < -28) { collapseBar(); startY = 0; }
+  });
+  row.addEventListener("pointerup", function () { startY = 0; });
+})();
 // A click or tap anywhere outside the Settings panel (and its
 // grab-bar, which toggles it) slides the panel away.
 document.addEventListener("click", function (e) {
@@ -2081,6 +2221,17 @@ function init() {
   window.MnemonicDrill.setSoundtrack = setSoundtrack;
   window.MnemonicDrill.musicPlaying = function () { return MUS.playing; };
   window.MnemonicDrill.musicSource = function () { return MUS.source; };
+  window.MnemonicDrill.fitBoard = fitBoard;
+  window.MnemonicDrill.collapseBar = collapseBar;
+  window.MnemonicDrill.showBar = showBar;
+  window.MnemonicDrill.dockBar = dockBar;
+  el("bar-collapse-btn").addEventListener("click", collapseBar);
+  el("bar-dock-btn").addEventListener("click", dockBar);
+  if (window.addEventListener) {
+    var refitBoard = function () { if (currentView === "board") fitBoard(); };
+    window.addEventListener("resize", refitBoard);
+    window.addEventListener("orientationchange", refitBoard);
+  }
   el("mode").addEventListener("change", function (e) { setMode(e.target.value); });
   el("weak-btn").addEventListener("click", function () {
     S.weakOnly = !S.weakOnly;
