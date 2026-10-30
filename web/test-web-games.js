@@ -568,10 +568,10 @@ function eq(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   M.startBoard();
   check("hollow rectangle 5 wide picks the height its pegs can fill",
     M.B.w === 5 && M.B.h === 4 && M.B.cells.length === 14 && M.B.pegs.length === 14 &&
-    M.B.cells[0].r === 0 && M.B.cells[0].c === 0 &&
-    M.B.cells[4].r === 0 && M.B.cells[4].c === 4 &&
-    M.B.cells[5].r === 1 && M.B.cells[5].c === 4 &&
-    M.B.cells[13].r === 1 && M.B.cells[13].c === 0);
+    M.B.cells[0].r === 1 && M.B.cells[0].c === 0 &&
+    M.B.cells[4].r === 0 && M.B.cells[4].c === 3 &&
+    M.B.cells[5].r === 0 && M.B.cells[5].c === 4 &&
+    M.B.cells[13].r === 2 && M.B.cells[13].c === 0);
   check("hollow rectangle reports its chosen height",
     getEl("board-note").textContent === "Hollow rectangle 5 wide × 4 high holds 14 pegs.");
   getEl("board-count").value = "25";
@@ -586,12 +586,12 @@ function eq(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   getEl("board-shape").value = "htriangle";
   getEl("board-count").value = "12";
   M.startBoard();
-  check("hollow triangle runs clockwise from the top",
+  check("hollow triangle runs clockwise from the left",
     M.B.cells.length === 12 &&
-    M.B.cells[0].r === 0 && M.B.cells[0].c === 0 &&
-    M.B.cells[4].r === 4 && M.B.cells[4].c === 0 &&
-    M.B.cells[5].r === 4 && M.B.cells[5].c === 1 &&
-    M.B.cells[11].r === 1 && M.B.cells[11].c === 1);
+    M.B.cells[0].r === 2 && M.B.cells[0].c === 0 &&
+    M.B.cells[2].r === 0 && M.B.cells[2].c === 0 &&
+    M.B.cells[3].r === 1 && M.B.cells[3].c === 1 &&
+    M.B.cells[11].r === 3 && M.B.cells[11].c === 0);
   getEl("board-shape").value = "hcircle";
   getEl("board-count").value = "12";
   M.startBoard();
@@ -640,6 +640,30 @@ function eq(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   check("hollow board completes to Again!",
     getEl("board-prompt-wrap").innerHTML.indexOf("Again!") !== -1 &&
     M.STATS.boardsCompleted === hbc0 + 1);
+  // Hollow boards: blank squares, glowing start, first peg is 1
+  getEl("board-shape").value = "hrect";
+  getEl("board-w").value = "5";
+  getEl("board-count").value = "14";
+  getEl("board-mode").value = "place";
+  getEl("board-prompt").value = "number";
+  M.startBoard();
+  const hkids = getEl("board-grid").children;
+  const hlatest = hkids.slice(hkids.length - M.B.w * M.B.h);
+  const hboard = hlatest.filter((ch) => ch["_data-cell"] !== undefined);
+  const hfirst = hboard.find((ch) => ch["_data-cell"] === "0");
+  check("hollow squares are blank",
+    hboard.length === 14 && hboard.every((ch) => ch.innerHTML === ""));
+  check("hollow first square glows, and only the first",
+    hfirst && hfirst.className.indexOf("start") !== -1 &&
+    hboard.filter((ch) => ch.className.indexOf("start") !== -1).length === 1);
+  check("hollow first peg is 1, never 0", M.B.pegs[0][0] === 1);
+  M.B.current = M.B.pegs[0];
+  M.boardAttempt(0);
+  const hkids2 = getEl("board-grid").children;
+  const hlatest2 = hkids2.slice(hkids2.length - M.B.w * M.B.h);
+  const hfirst2 = hlatest2.find((ch) => ch["_data-cell"] === "0");
+  check("hollow placed caption has no coordinate label",
+    hfirst2 && hfirst2.innerHTML.indexOf(">#1 Bear<") !== -1);
 
   // Menu bar stays on one line on every screen
   const tri = html.indexOf(".topbar-row");

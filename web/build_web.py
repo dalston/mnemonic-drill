@@ -242,6 +242,7 @@ TEMPLATE = r"""<!DOCTYPE html>
   }
   .board-cell.sea { background: transparent; border-color: transparent; cursor: default; }
   .board-cell.armed { outline: 3px solid #facc15; }
+  .board-cell.start { border-color: #67e8f9; box-shadow: 0 0 0 2px rgba(103,232,249,.55), 0 0 14px rgba(103,232,249,.35); }
   .board-cell.flash-wrong { background: #7f1d1d; border-color: #f87171; }
   .board-cell.done { background: #14532d; border-color: #4ade80; }
   .prompt-chip {
@@ -762,7 +763,7 @@ TEMPLATE = r"""<!DOCTYPE html>
   <div id="view-board" hidden>
     <div class="card">
       <h2 style="margin-top:0">Peg Board</h2>
-      <p class="menu-desc">Each peg lives in one square, always in number order, left to right, top to bottom, starting at peg 1. Fox (5) always lands in the same square on the same board, so you memorize places, not just pegs. Squares are labeled with 1-based columns (A1, B1, …) so the first square holds the first object. Hollow shapes run clockwise from the left side instead, for memory-palace routes. Board setup lives in Settings, on the menu bar.</p>
+      <p class="menu-desc">Each peg lives in one square, always in number order, starting at peg 1. Fox (5) always lands in the same square on the same board, so you memorize places, not just pegs. On filled boards, squares are labeled with 1-based columns (A1, B1, …) and run left to right, top to bottom. Hollow shapes run clockwise from the left side instead, for memory-palace routes; their squares are blank, and the first square glows so you know where to start. Board setup lives in Settings, on the menu bar.</p>
       <div id="board-prompt-wrap" style="margin:10px 0"></div>
       <div class="board-wrap"><div class="board-grid" id="board-grid"></div></div>
       <div class="feedback" id="board-feedback"></div>
@@ -1392,28 +1393,39 @@ function hollowSet(baseShape, w, h) {
   return out;
 }
 function rectPerimeterOrder(set, w, h) {
-  // Clockwise from the top-left corner: top row, right side,
-  // bottom row, left side. A one-cell-wide board is just a line.
+  // Clockwise from the left side: start at the left column just
+  // above the middle, go up to the top, across the top, down the
+  // right side, across the bottom, and back up the left side to the
+  // start. Peg 1 is always on the left. A one-cell-wide board is
+  // just a line.
   var cells = [];
   function take(r, c) { if (set[r + ":" + c]) cells.push({ r: r, c: c, label: cellLabel(r, c) }); }
   if (w <= 1 || h <= 1) {
     for (var r = 0; r < h; r++) for (var c = 0; c < w; c++) take(r, c);
     return cells;
   }
-  for (var c = 0; c < w; c++) take(0, c);
+  var sr = Math.floor((h - 1) / 2);
+  for (var r = sr; r >= 0; r--) take(r, 0);
+  for (var c = 1; c < w; c++) take(0, c);
   for (var r = 1; r < h; r++) take(r, w - 1);
   for (var c = w - 2; c >= 0; c--) take(h - 1, c);
-  for (var r = h - 2; r >= 1; r--) take(r, 0);
+  for (var r = h - 2; r > sr; r--) take(r, 0);
   return cells;
 }
 function trianglePerimeterOrder(set, w, h) {
-  // Clockwise from the top vertex: down the left edge, right along
-  // the base, up the diagonal.
+  // Clockwise from the left side: start at the left edge just above
+  // the middle, go up to the top vertex, down the diagonal, left
+  // along the base, and back up the left edge to the start. Peg 1
+  // is always on the left. (The step from the top vertex onto the
+  // diagonal is diagonal on the grid; every other step is
+  // orthogonal.)
   var cells = [];
   function take(r, c) { if (set[r + ":" + c]) cells.push({ r: r, c: c, label: cellLabel(r, c) }); }
-  for (var r = 0; r < h; r++) take(r, 0);
-  for (var c = 1; c < w; c++) take(h - 1, c);
-  for (var d = h - 2; d >= 1; d--) take(d, d);
+  var sr = Math.floor((h - 1) / 2);
+  for (var r = sr; r >= 0; r--) take(r, 0);
+  for (var d = 1; d < h; d++) take(d, d);
+  for (var c = h - 2; c >= 0; c--) take(h - 1, c);
+  for (var r = h - 2; r > sr; r--) take(r, 0);
   return cells;
 }
 function angleOrder(set, w, h) {
@@ -1462,7 +1474,7 @@ function weightedPick(list, rnd) {
 }
 
 // --- Peg Board ---
-var B = { shape: "rectangle", w: 5, h: 4, mode: "place", promptType: "random",
+var B = { shape: "rectangle", w: 5, h: 4, mode: "place", promptType: "random", hollow: false,
   cells: [], pegs: [], remaining: [], current: null, score: 0, placed: 0,
   armed: false, peekUntil: 0 };
 function boardPromptHTML(p, type) {
@@ -1478,6 +1490,7 @@ function boardPromptType() {
 }
 function startBoard() {
   B.shape = el("board-shape").value;
+  B.hollow = (B.shape.charAt(0) === "h");
   B.mode = el("board-mode").value;
   B.promptType = el("board-prompt").value;
   // A board holds at most 25 pegs (peg 0 is never placed: counting
@@ -1576,7 +1589,8 @@ function startBoard() {
   // the same board. Bear (1) is always the first square and Fox (5)
   // is always the 5th square of a 5-wide rectangle board, wherever
   // that board is opened. Peg 0 is excluded on purpose: the board
-  // trains counting real objects, starting at 1.
+  // trains counting real objects, starting at 1. Hollow boards show
+  // blank squares, and the first square glows so the start is visible.
   B.pegs = pegs().slice().sort(function (a, b) { return a[0] - b[0]; })
     .filter(function (p) { return p[0] > 0; })
     .slice(0, B.cells.length);
@@ -1633,7 +1647,7 @@ function boardAttempt(cellIdx) {
   var cellEl = grid.querySelector('[data-cell="' + cellIdx + '"]');
   if (boardCellIndexForPeg(B.current) === cellIdx) {
     var placedPeg = B.current;
-    var placedLabel = B.cells[cellIdx].label;
+    var placedLabel = B.hollow ? ("square " + (cellIdx + 1)) : B.cells[cellIdx].label;
     B.score++; B.placed++;
     STATS.placements++; saveStats();
     B.remaining = B.remaining.filter(function (p) { return p[0] !== B.current[0]; });
@@ -1666,13 +1680,16 @@ function renderBoard() {
       if (idx === undefined) { d.className = "board-cell sea"; grid.appendChild(d); continue; }
       var peg = B.pegs[idx];
       var revealed = peeking || B.remaining.every(function (p) { return p[0] !== peg[0]; });
-      d.className = "board-cell" + (revealed ? " done" : "");
+      d.className = "board-cell" + (revealed ? " done" : "") + ((B.hollow && idx === 0) ? " start" : "");
       d.setAttribute("data-cell", String(idx));
       if (revealed) {
-        var cap = "#" + peg[0] + " " + B.cells[idx].label + " " + peg[2];
+        var cap = B.hollow ? ("#" + peg[0] + " " + peg[2])
+          : ("#" + peg[0] + " " + B.cells[idx].label + " " + peg[2]);
         d.innerHTML = imgTag(peg[0]) + '<span class="coord" title="' + cap + '">' + cap + "</span>";
       } else if (B.mode === "hide") {
         d.innerHTML = "<span>?</span>";
+      } else if (B.hollow) {
+        d.innerHTML = "";
       } else {
         d.innerHTML = '<span class="coord">' + B.cells[idx].label + "</span>";
       }
